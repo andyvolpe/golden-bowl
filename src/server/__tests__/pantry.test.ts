@@ -1,0 +1,150 @@
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { pantryAdjustments, shoppingList } from '../db/schema'
+import { applyAdjustment } from '../services/pantry'
+import { cid, flour, makeTestServices } from './helpers'
+
+type Ctx = Awaited<ReturnType<typeof makeTestServices>>
+let ctx: Ctx
+beforeEach(async () => {
+  ctx = await makeTestServices()
+  await ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'seed' })
+})
+afterEach(() => ctx.close())
+
+describe('pantry.add', () => {
+  it('writes the item and an initial adjustment', async () => {
+    const hist = await ctx.services.pantry.history('flour')
+    expect(hist).toHaveLength(1)
+    expect(hist[0]).toMatchObject({ reason: 'initial', delta: 1000, source: 'seed', unit: 'g' })
+    expect((await ctx.services.pantry.get('flour'))?.qty).toBe(1000)
+  })
+
+  it('multiplies packagesOnHand by the package size', async () => {
+    const { item } = await ctx.services.pantry.add({
+      ...flour,
+      id: 'sugar',
+      name: 'Sugar',
+      packageContains: 1800,
+      qty: 0,
+      packagesOnHand: 0.5,
+      clientId: cid(),
+      source: 'ui',
+    })
+    expect(item.qty).toBe(900)
+  })
+
+  it('resolves tracking mode and a typical package, noting the assumption', async () => {
+    const { item, adjustment } = await ctx.services.pantry.add({
+      id: 'rice-vinegar', name: 'Rice vinegar', category: 'condiment', unit: 'ml',
+      clientId: cid(), source: 'mcp', location: 'pantry', tags: [], packageUnit: null,
+      packageContains: null, archivedAt: null,
+    })
+    expect(item.trackingMode).toBe('level')
+    expect(item.qty).toBe(1)
+    expect(item.par).toBe(0.25)
+    expect(adjustment.note).toContain('assumed')
+    const g = await ctx.services.pantry.add({
+      id: 'yellow-onion', name: 'Yellow onion', category: 'produce', unit: '',
+      qty: 3, clientId: cid(), source: 'ui', location: 'fridge', tags: [], packageUnit: null,
+      packageContains: null, archivedAt: null,
+    })
+    expect(g.item.trackingMode).toBe('quantity')
+    expect(g.item.qty).toBe(3)
+  })
+})
+
+describe('pantry.adjust', () => {
+  it('writes the item and the ledger row together', async () => {
+    const r = await ctx.services.pantry.adjust({
+      pantryItemId: 'flour', clientId: cid(), reason: 'used', source: 'ui', delta: -250,
+    })
+    expect(r.item.qty).toBe(750)
+    expect(r.adjustment.delta).toBe(-250)
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(2)
+  })
+
+  it('writes neither when the transaction fails', async () => {
+    await expect(
+      ctx.db.transaction(async (tx) => {
+        await applyAdjustment(tx as never, {
+          pantryItemId: 'flour', clientId: 'will-roll-back', reason: 'used', source: 'ui', delta: -100,
+        })
+        throw new Error('boom')
+      }),
+    ).rejects.toThrow('boom')
+    expect((await ctx.services.pantry.get('flour'))?.qty).toBe(1000)
+    const rows = await ctx.db.select().from(pantryAdjustments).where(eq(pantryAdjustments.clientId, 'will-roll-back'))
+    expect(rows).toHaveLength(0)
+  })
+
+  it('is idempotent on client id', async () => {
+    const input = { pantryItemId: 'flour', clientId: 'dup-1', reason: 'used' as const, source: 'ui' as const, delta: -100 }
+    const first = await ctx.services.pantry.adjust(input)
+    const second = await ctx.services.pantry.adjust(input)
+    expect(first.duplicate).toBe(false)
+    expect(second.duplicate).toBe(true)
+    expect((await ctx.services.pantry.get('flour'))?.qty).toBe(900)
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(2)
+  })
+
+  it('converts an absolute qty to a delta and keeps the reason', async () => {
+    const r = await ctx.services.pantry.adjust({
+      pantryItemId: 'flour', clientId: cid(), reason: 'correction', source: 'mcp', qty: 640,
+    })
+    expect(r.adjustment).toMatchObject({ delta: -360, reason: 'correction', source: 'mcp' })
+  })
+
+  it('cannot take qty below zero', async () => {
+    const r = await ctx.services.pantry.adjust({
+      pantryItemId: 'flour', clientId: cid(), reason: 'used', source: 'ui', delta: -5000,
+    })
+    expect(r.item.qty).toBe(0)
+    expect(r.adjustment.delta).toBe(-1000)
+    expect(r.adjustment.note).toContain('capped at stock')
+  })
+
+  it('sets a level item to the level value', async () => {
+    await ctx.services.pantry.add({
+      id: 'paprika', name: 'Paprika', category: 'spice', unit: 'jar', trackingMode: 'level',
+      packageUnit: 'jar', packageContains: 1, level: 'full', clientId: cid(), source: 'ui',
+      qty: 0, par: 0, location: 'pantry', tags: [], archivedAt: null,
+    })
+    const r = await ctx.services.pantry.adjust({
+      pantryItemId: 'paprika', clientId: cid(), reason: 'used', source: 'ui', level: 'half',
+    })
+    expect(r.item.qty).toBe(0.5)
+    expect(r.adjustment.delta).toBe(-0.5)
+  })
+
+  it('adds a Running low line when a manual drop reaches par, in the same transaction', async () => {
+    await ctx.services.pantry.adjust({
+      pantryItemId: 'flour', clientId: cid(), reason: 'correction', source: 'ui', qty: 150,
+    })
+    const lines = await ctx.db.select().from(shoppingList)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ id: 'flour', autoAdded: true, pantryItemId: 'flour', done: false })
+    expect(lines[0]!.note).toContain('Running low')
+  })
+
+  it('adds a level line when low and removes it when raised to half', async () => {
+    await ctx.services.pantry.add({
+      id: 'paprika', name: 'Paprika', category: 'spice', unit: 'jar', trackingMode: 'level',
+      packageUnit: 'jar', packageContains: 1, level: 'full', clientId: cid(), source: 'ui',
+      qty: 0, par: 0, location: 'pantry', tags: [], archivedAt: null,
+    })
+    await ctx.services.pantry.adjust({ pantryItemId: 'paprika', clientId: cid(), reason: 'used', source: 'ui', level: 'low' })
+    expect(await ctx.db.select().from(shoppingList)).toHaveLength(1)
+    await ctx.services.pantry.adjust({ pantryItemId: 'paprika', clientId: cid(), reason: 'restocked', source: 'ui', level: 'half' })
+    expect(await ctx.db.select().from(shoppingList)).toHaveLength(0)
+  })
+})
+
+describe('pantry.archive', () => {
+  it('hides the item from list and keeps its history', async () => {
+    await ctx.services.pantry.archive('flour')
+    expect(await ctx.services.pantry.list()).toHaveLength(0)
+    expect(await ctx.services.pantry.list({ includeArchived: true })).toHaveLength(1)
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
+  })
+})

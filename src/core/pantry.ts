@@ -1,0 +1,110 @@
+/** Stock status, fill ratio, and gaps. Pure. */
+import { findTypicalPackage } from './packages'
+import { scaleAmount } from './scaling'
+import { conv, family, pluralUnit, roundUnit } from './units'
+import type { Gap, Ingredient, PantryItem, Recipe, StockStatus } from './types'
+
+/** qty 0 is out; qty at or below par is low; else have. Level items store packages with par 0.25. */
+export function status(item: PantryItem): StockStatus {
+  if (item.qty <= 0) return 'out'
+  if (item.qty <= item.par) return 'low'
+  return 'have'
+}
+
+/** qty over par, capped at 1 for display. */
+export function fillRatio(item: PantryItem): number {
+  if (item.par <= 0) return item.qty > 0 ? 1 : 0
+  return Math.max(0, Math.min(1, item.qty / item.par))
+}
+
+export type ItemConversion = {
+  /** Unrounded amount in the pantry item's unit. */
+  amount: number
+  /** Package label, for example "via 1 head = 10 cloves", or null when no package was used. */
+  note: string | null
+}
+
+/**
+ * Convert an ingredient amount into the pantry item's unit. Within a family by `conv`. Across the
+ * item's package: an ingredient in the package unit against an item stored in a base unit
+ * multiplies by contains; an item stored in its package unit against an ingredient in the
+ * package's base unit divides by contains. The base unit comes from the typical package table,
+ * else is assumed to be the ingredient's own unit when that is a count unit. Otherwise null.
+ */
+export function toItemUnit(amount: number, ingredientUnit: string, item: PantryItem): ItemConversion | null {
+  const direct = conv(amount, ingredientUnit, item.unit)
+  if (direct !== null) return { amount: direct, note: null }
+  const { packageUnit, packageContains } = item
+  if (!packageUnit || !packageContains) return null
+  if (ingredientUnit === packageUnit && item.unit !== packageUnit) {
+    return {
+      amount: amount * packageContains,
+      note: `via 1 ${packageUnit} = ${packageContains} ${pluralUnit(item.unit, packageContains)}`,
+    }
+  }
+  if (item.unit === packageUnit && ingredientUnit !== packageUnit) {
+    const entry = findTypicalPackage(item.name, item.category)
+    const base =
+      entry && entry.unit === packageUnit
+        ? entry.baseUnit
+        : family(ingredientUnit) === 'count' && ingredientUnit !== ''
+          ? ingredientUnit
+          : null
+    if (base === null) return null
+    const inBase = conv(amount, ingredientUnit, base)
+    if (inBase === null) return null
+    return {
+      amount: inBase / packageContains,
+      note: `via 1 ${packageUnit} = ${packageContains} ${pluralUnit(base, packageContains)}`.replace(/ $/, ''),
+    }
+  }
+  return null
+}
+
+export function ingredientStatus(
+  ing: Ingredient,
+  item: PantryItem | null,
+  servings: number,
+  recipeServings: number,
+): Gap {
+  const base = {
+    ingredientPosition: ing.position,
+    ingredientName: ing.name,
+  }
+  if (!item) return { ...base, status: 'untracked', shortfall: null, unit: null, manual: false }
+  const st = status(item)
+  if (item.trackingMode === 'level' || ing.amount === null) {
+    return { ...base, status: st, shortfall: null, unit: item.unit, manual: false }
+  }
+  const scaled = scaleAmount(ing.amount, ing.unit, recipeServings, servings)
+  const converted = toItemUnit(scaled, ing.unit, item)
+  if (converted === null) {
+    return { ...base, status: st, shortfall: null, unit: item.unit, manual: true }
+  }
+  const needed = roundUnit(converted.amount, item.unit)
+  if (needed > item.qty) {
+    return {
+      ...base,
+      status: item.qty <= 0 ? 'out' : 'low',
+      shortfall: needed - item.qty,
+      unit: item.unit,
+      manual: false,
+    }
+  }
+  return { ...base, status: st, shortfall: null, unit: item.unit, manual: false }
+}
+
+/** One Gap per ingredient, in position order. */
+export function gaps(recipe: Recipe, items: PantryItem[], servings: number): Gap[] {
+  const byId = new Map(items.map((i) => [i.id, i]))
+  return [...recipe.ingredients]
+    .sort((a, b) => a.position - b.position)
+    .map((ing) =>
+      ingredientStatus(
+        ing,
+        ing.pantryItemId ? (byId.get(ing.pantryItemId) ?? null) : null,
+        servings,
+        recipe.servings,
+      ),
+    )
+}
