@@ -13,4 +13,10 @@ export default defineConfig({
       '@ui': here('./src/ui'),
     },
   },
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8788',
+      '/mcp': 'http://localhost:8788',
+    },
+  },
 })

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "netlify dev",
+    "dev:api": "tsx scripts/dev-local.ts",
+    "dev:local": "tsx scripts/dev-local-all.ts",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
