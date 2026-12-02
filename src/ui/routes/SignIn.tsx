@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router'
 import { ApiError, api } from '../api/client'
 import { Button, Field } from '../components'
 import { errorMessage } from '../lib/labels'
-import page from './page.module.css'
 import styles from './SignIn.module.css'
 
 export function SignIn() {
@@ -35,8 +34,11 @@ export function SignIn() {
 
   return (
     <div className={styles.wrap}>
-      <h1 className={`t-display-2 ${page.title}`}>Golden Bowl</h1>
-      <p className={`t-lede ${page.lede}`}>Enter the passphrase.</p>
+      <h1 className={`t-display-2 ${styles.mark}`}>
+        Golden Bowl
+        <span className={styles.dot} aria-hidden="true" />
+      </h1>
+      <p className={`t-lede ${styles.lede}`}>Enter the passphrase.</p>
       <form className={styles.form} onSubmit={submit}>
         <Field
           ref={input}
@@ -49,7 +51,7 @@ export function SignIn() {
           aria-invalid={error ? true : undefined}
         />
         {error ? (
-          <p role="alert" className={`t-small ${page.error}`}>
+          <p role="alert" className={`t-small ${styles.error}`}>
             {error}
           </p>
         ) : null}

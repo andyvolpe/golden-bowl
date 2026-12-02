@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { cx } from '../lib/cx'
+import { Icon } from './Icon'
 import styles from './Toast.module.css'
 
 type Variant = 'neutral' | 'clay'
@@ -31,7 +32,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className={styles.region} role="status" aria-live="polite">
         {current ? (
           <div key={current.id} className={cx('t-small', styles.toast, current.variant === 'clay' && styles.clay)}>
-            {current.message}
+            <Icon name={current.variant === 'clay' ? 'x' : 'check'} size={14} className={styles.icon} />
+            <span>{current.message}</span>
           </div>
         ) : null}
       </div>

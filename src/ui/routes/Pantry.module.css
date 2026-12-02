@@ -1,92 +1,181 @@
-.header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s-4);
+.error {
+  margin: var(--s-4) 0 0;
+  color: var(--clay);
 }
 
-.controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  margin-top: var(--s-6);
+/* ---- add row: one line on desktop, wraps under 760px ---- */
+
+.addRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) 84px 96px 72px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: var(--s-6);
 }
 
-.chips {
+.addActions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
+  align-items: center;
+  gap: 4px;
 }
+
+/* On the phone the quick row is name and Add; everything else lives in More options. */
+@media (max-width: 759px) {
+  .addRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .addQty,
+  .addUnit,
+  .addPar,
+  .addCategory {
+    display: none;
+  }
+}
+
+/* ---- table ---- */
 
 .group {
-  margin-top: var(--s-7);
-}
-
-.groupHead {
-  display: block;
-  padding: var(--s-2) var(--s-3);
-  margin-inline: calc(-1 * var(--s-3));
-  background: var(--bone-sunk);
-}
-
-.row {
-  grid-template-columns: minmax(0, 1fr) 4.5rem 7rem auto;
-}
-
-.rowLevel {
-  grid-template-columns: minmax(0, 1fr) 4.5rem 7rem auto;
-}
-
-.nameCell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.control {
-  justify-self: end;
-}
-
-.qtyCell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-/* Par is a wide screen detail; the narrow row has no room for a second line. */
-.par {
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .par {
-    display: block;
-  }
-}
-
-@media (max-width: 639px) {
-  .row,
-  .rowLevel {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name status'
-      'qty control';
-    row-gap: var(--s-2);
-  }
-  .row .nameCell,
-  .rowLevel .nameCell { grid-area: name; }
-  .row .statusCell,
-  .rowLevel .statusCell { grid-area: status; }
-  .row .qtyCell,
-  .rowLevel .qtyCell { grid-area: qty; align-items: flex-start; }
-  .row .control,
-  .rowLevel .control { grid-area: control; }
-  .rowLevel .control { grid-column: 1 / -1; justify-self: start; }
-  .rowLevel .qtyCell { display: none; }
-  .rowLevel { grid-template-areas: 'name status' 'control control'; }
-}
-
-.stateText {
   margin-top: var(--s-6);
+}
+
+.group:first-of-type {
+  margin-top: 0;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+}
+
+.table .item {
+  grid-template-columns: 4.5rem minmax(0, 1fr) 54px auto 3.2rem 72px;
+  column-gap: 14px;
+  padding-block: 11px;
+}
+
+.status {
+  display: flex;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 520;
+  line-height: 1.4;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The bar, stepper and unit are columns of the row on desktop, one line of their own on the phone. */
+.meter {
+  display: contents;
+}
+
+.bar,
+.barSlot {
+  display: block;
+  width: 54px;
+  height: 3px;
+}
+
+.bar {
+  background: var(--bone-sunk);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--ink-3);
+}
+
+.have { background: var(--sage); }
+.low { background: var(--amber); }
+.out { background: var(--clay); }
+
+.unit {
   color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.levelText {
+  grid-column: 4 / 6;
+  color: var(--ink-2);
+  text-transform: capitalize;
+}
+
+.qtyInput {
+  appearance: none;
+  width: 6ch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: var(--radius);
+}
+
+.qtyInput:focus-visible {
+  outline-offset: 0;
+}
+
+@media (pointer: coarse) {
+  .qtyInput {
+    font-size: var(--field-touch-size);
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease-out;
+}
+
+.item:hover .actions,
+.item:focus-within .actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 759px) {
+  .table .item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'status name actions'
+      'meter meter meter';
+    row-gap: 8px;
+    column-gap: 12px;
+  }
+  .item .status { grid-area: status; }
+  .item .name { grid-area: name; }
+  .item .actions {
+    grid-area: actions;
+    opacity: 1;
+  }
+  .item .meter {
+    grid-area: meter;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .levelText {
+    grid-column: auto;
+  }
+  .barSlot {
+    display: none;
+  }
 }

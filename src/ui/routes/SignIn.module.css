@@ -1,8 +1,30 @@
 .wrap {
-  width: min(100% - 2 * var(--s-5), 26rem);
+  width: min(100% - 2 * var(--s-5), 360px);
   margin: 0 auto;
   padding-top: var(--s-9);
   padding-bottom: var(--s-8);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass);
+  transform: translateY(-4px);
+}
+
+.lede {
+  margin: var(--s-3) 0 0;
+  color: var(--ink-2);
 }
 
 .form {
@@ -12,6 +34,11 @@
   margin-top: var(--s-7);
 }
 
+.error {
+  margin: 0;
+  color: var(--clay);
+}
+
 .submit {
-  align-self: flex-start;
+  width: 100%;
 }

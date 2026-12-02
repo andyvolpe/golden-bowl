@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { PantryCategory, fmtQty, isCount, levelFromQty, lookupPackage, roundUnit } from '@core/index'
 import type { Adjustment, Level, Location, PantryItem, TrackingMode } from '@core/index'
 import { api, newClientId } from '../api/client'
@@ -10,14 +10,16 @@ import {
   Chip,
   Field,
   FractionPicker,
+  Icon,
   LevelButtons,
   MicroLabel,
+  PageHead,
   Pill,
   QuantityCell,
   Row,
+  SectionHead,
   Sheet,
   Stepper,
-  StatusMarker,
   useToast,
 } from '../components'
 import { submitAdjustment, useAckCount, usePantry, useResource } from '../data'
@@ -48,12 +50,7 @@ export function PantryDetail() {
   }, [acks, refetchHistory])
 
   if (!item) {
-    return loading ? null : (
-      <>
-        <h1 className={`t-display-2 ${page.title}`}>Not found</h1>
-        <p className={`t-body ${page.lede}`}>That item is not in the pantry.</p>
-      </>
-    )
+    return loading ? null : <PageHead title="Not found" lede="That item is not in the pantry." />
   }
 
   const run = async (req: Parameters<typeof adjust>[1]) => {
@@ -74,71 +71,87 @@ export function PantryDetail() {
     }
   }
 
+  const st = itemStatus(item)
+  const isLevel = item.trackingMode === 'level'
+  const sentence = st === 'out' ? 'Out, and worth putting on the list.' : st === 'low' ? 'Running low, at or under par.' : 'In stock.'
+  const pkg =
+    item.packageUnit && item.packageContains !== null
+      ? `1 ${item.packageUnit}, ${fmtQty(item.packageContains, item.unit)}`
+      : item.packageUnit
+        ? `1 ${item.packageUnit}`
+        : 'Not set'
+
   return (
     <>
-      <h1 className={`t-display-2 ${page.title}`}>{item.name}</h1>
-      <div className={`t-small ${styles.sub}`}>
-        <span>{words(item.category)}</span>
-        <span>{words(item.location)}</span>
-        <StatusMarker status={itemStatus(item)} />
-        <span className={styles.qtyStack}>
-          <QuantityCell>{quantityText(item)}</QuantityCell>
-          {item.trackingMode === 'quantity' && item.par > 0 ? (
-            <span className={`t-micro ${page.meta}`}>par {fmtQty(item.par, item.unit)}</span>
-          ) : null}
-        </span>
-      </div>
+      <Link to="/pantry" className={`${styles.back}`}>
+        <Icon name="chevronLeft" size={14} />
+        The pantry
+      </Link>
 
-      <section className={page.section} aria-labelledby="adjust-h">
-        <div className={page.sectionHead}>
-          <MicroLabel as="h2" id="adjust-h">
-            Adjust
-          </MicroLabel>
+      <PageHead
+        eyebrow={words(item.category)}
+        title={item.name}
+        lede={`Kept in the ${item.location}. ${sentence}`}
+        action={
           <div className={styles.toolbar}>
-            <Button
-              variant="quiet"
-              onClick={() => setEditing(true)}
-            >
+            <Button variant="quiet" onClick={() => setEditing(true)}>
+              <Icon name="edit" size={16} />
               Edit
             </Button>
             <Button variant="quiet" onClick={() => setArchiving(true)}>
+              <Icon name="trash" size={16} />
               Archive
             </Button>
           </div>
+        }
+      />
+
+      <div className={styles.meta}>
+        <div className={styles.cell}>
+          <MicroLabel>On hand</MicroLabel>
+          <span className={`t-quantity ${styles.value}`}>{quantityText(item)}</span>
         </div>
+        <div className={styles.cell}>
+          <MicroLabel>Par</MicroLabel>
+          <span className={`t-quantity ${styles.value}`}>{!isLevel && item.par > 0 ? fmtQty(item.par, item.unit) : 'Not set'}</span>
+        </div>
+        <div className={styles.cell}>
+          <MicroLabel>Package</MicroLabel>
+          <span className={`t-quantity ${styles.value}`}>{pkg}</span>
+        </div>
+        <div className={styles.cell}>
+          <MicroLabel>Status</MicroLabel>
+          <span className={styles.value}>
+            <Pill tone={st === 'out' ? 'clay' : st === 'low' ? 'amber' : 'sage'}>
+              {st === 'out' ? 'Need' : st === 'low' ? 'Low' : 'In stock'}
+            </Pill>
+          </span>
+        </div>
+      </div>
+
+      <section className={page.section} aria-labelledby="adjust-h">
+        <SectionHead id="adjust-h">Adjust</SectionHead>
         <div className={styles.adjust}>
-          {item.trackingMode === 'level' ? (
+          {isLevel ? (
             <LevelButtons
               label={`Level of ${item.name}`}
               value={levelFromQty(item.qty)}
               onChange={(level) => void run({ level, reason: 'correction' })}
             />
           ) : (
-            <QuantityAdjust
-              item={item}
-              run={run}
-              onEditPackage={() => setEditing(true)}
-            />
+            <QuantityAdjust item={item} run={run} onEditPackage={() => setEditing(true)} />
           )}
         </div>
       </section>
 
       <section className={page.section} aria-labelledby="history-h">
-        <div className={page.sectionHead}>
-          <MicroLabel as="h2" id="history-h">
-            History
-          </MicroLabel>
-        </div>
+        <SectionHead id="history-h" note={history.data ? history.data.length : undefined}>
+          History
+        </SectionHead>
         {history.error ? <p className={`t-small ${page.error}`}>{errorMessage(history.error)}</p> : null}
-        {history.data && history.data.length === 0 ? <p className={`t-body ${page.empty}`}>No history yet.</p> : null}
+        {history.data && history.data.length === 0 ? <p className={`t-small ${styles.none}`}>No history yet.</p> : null}
         {(history.data ?? []).map((row) => (
-          <HistoryRow
-            key={row.id}
-            row={row}
-            item={item}
-            isLevel={item.trackingMode === 'level'}
-            levelAfter={levelAfter.get(row.id) ?? null}
-          />
+          <HistoryRow key={row.id} row={row} item={item} isLevel={isLevel} levelAfter={levelAfter.get(row.id) ?? null} />
         ))}
       </section>
 
@@ -149,10 +162,7 @@ export function PantryDetail() {
         onClose={() => setEditing(false)}
       />
 
-      <Sheet open={archiving} onClose={() => setArchiving(false)} title={`Archive ${item.name}?`}>
-        <p className={`t-body ${page.meta}`} style={{ margin: 0 }}>
-          Its history stays.
-        </p>
+      <Sheet open={archiving} onClose={() => setArchiving(false)} title={`Archive ${item.name}?`} lede="Its history stays.">
         <ArchiveActions
           item={item}
           onCancel={() => setArchiving(false)}
@@ -253,11 +263,11 @@ function QuantityAdjust({
       >
         <Field
           wrapperClassName={styles.exactField}
-          label="Set exact"
+          label={item.unit ? `Set exact, ${item.unit}` : 'Set exact'}
           inputMode="decimal"
           autoComplete="off"
           value={exact}
-          hint={exactFraction ? `Whole numbers for ${item.unit || 'items'}` : item.unit ? `In ${item.unit}` : undefined}
+          hint={exactFraction ? `Whole numbers for ${item.unit || 'items'}` : undefined}
           aria-invalid={exactFraction || undefined}
           onChange={(e) => setExact(e.target.value)}
         />
@@ -330,7 +340,7 @@ function HistoryRow({
 
   return (
     <Row className={styles.history}>
-      <span className={`t-small ${styles.when}`}>{relativeTime(row.at, now)}</span>
+      <span className={`t-quantity ${styles.when}`}>{relativeTime(row.at, now)}</span>
       <span className={styles.reason}>
         <Pill tone={REASON_TONE[row.reason]}>{row.reason}</Pill>
       </span>

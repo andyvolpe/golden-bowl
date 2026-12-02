@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { fmtAmt, scaleRecipe } from '@core/index'
 import type { Ingredient, Recipe } from '@core/index'
 import { api } from '../api/client'
-import { Button, QuantityCell, Sheet } from '../components'
+import { Button, Icon, IconButton, MicroLabel, Sheet, Spacer } from '../components'
 import {
   clearCookSession,
   readCookSession,
@@ -85,13 +85,42 @@ export function Cook() {
   )
 }
 
-/** Ingredient positions a step shows. Ingredients no step claims belong to the first step. */
+const STOP = new Set(['fresh', 'ground', 'large', 'small', 'whole', 'dried', 'chopped', 'sliced', 'diced', 'with', 'from'])
+
+/** Singular-ish stem so "tomatoes" in a step finds "tomato" in the list. */
+const stem = (w: string) => w.replace(/(es|s)$/, '')
+
+/**
+ * Ingredients a step shows. The data model links each step to ingredient positions, and
+ * ingredients no step claims belong to the first step. A recipe whose steps link nothing at all
+ * falls back to ingredients whose names appear in the step text, matched case insensitively by word.
+ */
 function stepIngredients(recipe: Recipe, stepIdx: number, ordered: Recipe['steps']): Ingredient[] {
+  const sorted = [...recipe.ingredients].sort((a, b) => a.position - b.position)
+  const linked = ordered.some((s) => s.ingredientPositions.length > 0)
+  if (!linked) {
+    const text = `${ordered[stepIdx]?.title ?? ''} ${ordered[stepIdx]?.body ?? ''}`.toLowerCase()
+    const words = new Set((text.match(/[a-z]+/g) ?? []).map(stem))
+    return sorted.filter((i) => {
+      const parts = (i.name.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => w.length >= 4 && !STOP.has(w))
+      return parts.some((w) => words.has(stem(w)))
+    })
+  }
   const claimed = new Set(ordered.flatMap((s) => s.ingredientPositions))
   const own = new Set(ordered[stepIdx]?.ingredientPositions ?? [])
-  return [...recipe.ingredients]
-    .sort((a, b) => a.position - b.position)
-    .filter((i) => own.has(i.position) || (stepIdx === 0 && !claimed.has(i.position)))
+  return sorted.filter((i) => own.has(i.position) || (stepIdx === 0 && !claimed.has(i.position)))
+}
+
+/**
+ * A step's heading and the body that goes under it. A step with a title uses it. Otherwise the
+ * first sentence of a longer body becomes the heading and is taken out of the body, and a short
+ * single sentence step is headed "Step N".
+ */
+function stepHeading(step: Recipe['steps'][number], n: number): { title: string; body: string } {
+  if (step.title.trim()) return { title: step.title.trim(), body: step.body }
+  const m = /^\s*([^.!?\n]{3,80}[.!?])\s+([\s\S]+)$/.exec(step.body)
+  if (m) return { title: m[1]!.replace(/[.]$/, ''), body: m[2]! }
+  return { title: `Step ${n}`, body: step.body }
 }
 
 function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSession }) {
@@ -105,10 +134,9 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
   const step = steps[idx]
   const durationMs = step?.timerSeconds ? step.timerSeconds * 1000 : null
 
-  const [leaving, setLeaving] = useState(false)
   const [abandoning, setAbandoning] = useState(false)
   const [finishing, setFinishing] = useState(false)
-  const sheetOpen = leaving || abandoning || finishing
+  const sheetOpen = abandoning || finishing
 
   const anyRunning = Object.values(session.timerTargets).some((t) => t !== null)
   const now = useNow(anyRunning)
@@ -147,6 +175,12 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
       document.title = base
     }
   }, [soonest, recipe.title])
+
+  // Each step starts at the top of its own text.
+  const bodyRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 })
+  }, [idx])
 
   const goTo = useCallback((n: number) => {
     updateCookSession((s) => ({ ...s, stepIndex: Math.min(Math.max(n, 0), Math.max(last, 0)) }))
@@ -187,9 +221,13 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
     })
   }, [idx])
 
+  const recipePath = `/recipes/${encodeURIComponent(recipe.id)}`
+  /** Leaving keeps the session, so the cook can be resumed from the home screen. */
+  const leave = useCallback(() => navigate(recipePath), [navigate, recipePath])
+
   const next = () => (idx >= last ? setFinishing(true) : goTo(idx + 1))
 
-  // Keyboard path: arrows move, space toggles the timer, escape asks to leave.
+  // Keyboard path: arrows move, space toggles the timer, escape leaves.
   const keys = useRef({ idx, last, running, hasTimer: durationMs !== null, sheetOpen })
   keys.current = { idx, last, running, hasTimer: durationMs !== null, sheetOpen }
   useEffect(() => {
@@ -215,14 +253,13 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
         else startTimer()
       } else if (e.key === 'Escape') {
         e.preventDefault()
-        setLeaving(true)
+        leave()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [goTo, pauseTimer, startTimer])
+  }, [goTo, pauseTimer, startTimer, leave])
 
-  const recipePath = `/recipes/${encodeURIComponent(recipe.id)}`
   const ingredients = step ? stepIngredients(recipe, idx, steps) : []
   const amountOf = (pos: number) => scaled.ingredients.find((i) => i.position === pos)?.amount ?? null
 
@@ -237,8 +274,19 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
     )
   }
 
+  const heading = stepHeading(step, idx + 1)
+  const timerWord = running ? 'Running' : finished ? 'Done' : paused ? 'Paused' : 'Ready'
+
   return (
     <div className={styles.view}>
+      <div className={styles.top}>
+        <span className={styles.recipeTitle}>{recipe.title}</span>
+        <span className={styles.serves}>Serves {session.servings}</span>
+        <IconButton aria-label="Leave the cook, keeping your place" onClick={leave}>
+          <Icon name="x" size={18} />
+        </IconButton>
+      </div>
+
       <div
         className={styles.progress}
         role="progressbar"
@@ -249,119 +297,131 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
         aria-valuetext={`Step ${idx + 1} of ${steps.length}`}
       >
         {steps.map((s, i) => (
-          <span key={s.position} className={i <= idx ? styles.segmentOn : styles.segment} />
+          <span key={s.position} className={i < idx ? styles.done : i === idx ? styles.current : styles.segment} />
         ))}
       </div>
 
-      <div className={styles.top}>
-        <span className="t-micro">
-          Step {idx + 1} of {steps.length}
-        </span>
-        <span className={styles.topActions}>
-          <Button variant="quiet" className={styles.touch} onClick={() => setLeaving(true)}>
-            Leave
-          </Button>
-          <Button variant="quiet" className={styles.touch} onClick={() => setAbandoning(true)}>
-            Abandon
-          </Button>
-        </span>
-      </div>
-
-      <main className={styles.main}>
+      <main className={styles.main} ref={bodyRef}>
         <div key={idx} className={styles.step}>
-          {step.title ? <h1 className={`t-display-2 ${styles.title}`}>{step.title}</h1> : <h1 className="t-micro">Step {idx + 1}</h1>}
-          <p className={`t-body-cook ${styles.body}`}>{step.body}</p>
+          <MicroLabel as="p" className={styles.eyebrow}>
+            Step {idx + 1} of {steps.length}
+          </MicroLabel>
+          <h1 className={styles.title}>{heading.title}</h1>
+          <p className={styles.body}>{heading.body}</p>
 
           {durationMs !== null && remaining !== null ? (
             <section className={styles.timer} aria-label="Timer">
-              <div
-                className={`${styles.clock} ${finished ? styles.clockDone : ''}`}
-                role="timer"
-                aria-live="off"
-              >
-                {fmtClock(remaining)}
-              </div>
-              <div className={`t-micro ${styles.timerState}`}>
-                {running ? 'Running' : finished ? 'Timer done' : paused ? 'Paused' : 'Ready'}
+              <div className={styles.timerText}>
+                <div className={`t-micro ${styles.timerLabel}`}>
+                  Timer <span className={styles.timerState}>{timerWord}</span>
+                </div>
+                <div
+                  className={`${styles.clock} ${finished ? styles.ringing : ''}`}
+                  role="timer"
+                  aria-live="off"
+                >
+                  {fmtClock(remaining)}
+                </div>
               </div>
               <div className={styles.timerButtons}>
-                {running ? (
-                  <Button variant="primary" className={styles.touch} onClick={pauseTimer}>
-                    Pause
+                {finished ? (
+                  <Button variant="accent" onClick={resetTimer}>
+                    <Icon name="reset" />
+                    Reset
                   </Button>
                 ) : (
-                  <Button variant="accent" className={styles.touch} onClick={startTimer}>
-                    {paused ? 'Resume' : 'Start'}
-                  </Button>
+                  <>
+                    {running ? (
+                      <Button variant="quiet" onClick={pauseTimer}>
+                        <Icon name="pause" />
+                        Pause
+                      </Button>
+                    ) : (
+                      <Button variant="accent" onClick={startTimer}>
+                        <Icon name="play" />
+                        {paused ? 'Resume' : 'Start'}
+                      </Button>
+                    )}
+                    <IconButton aria-label="Reset timer" onClick={resetTimer} disabled={!running && !paused}>
+                      <Icon name="reset" />
+                    </IconButton>
+                  </>
                 )}
-                <Button
-                  variant="quiet"
-                  className={styles.touch}
-                  onClick={resetTimer}
-                  disabled={!running && !finished && !paused}
-                >
-                  Reset
-                </Button>
               </div>
             </section>
           ) : null}
 
           {ingredients.length > 0 ? (
-            <ul className={styles.ingredients} aria-label="Ingredients for this step">
-              {ingredients.map((ing) => (
-                <li key={ing.position} className={styles.ing}>
-                  <span className={`t-body-cook ${styles.ingName}`}>
-                    {ing.name}
-                    {ing.optional ? <span className={`t-micro ${styles.optional}`}>optional</span> : null}
-                  </span>
-                  <QuantityCell tone="brass" className={styles.qty}>
-                    {fmtAmt(amountOf(ing.position), ing.unit)}
-                  </QuantityCell>
-                </li>
-              ))}
-            </ul>
+            <section className={styles.forStep} aria-labelledby="for-step-h">
+              <MicroLabel as="h2" id="for-step-h" className={styles.forHead}>
+                For this step
+              </MicroLabel>
+              <ul className={styles.ingredients}>
+                {ingredients.map((ing) => (
+                  <li key={ing.position} className={styles.ing}>
+                    <span className={styles.qty}>{fmtAmt(amountOf(ing.position), ing.unit)}</span>
+                    <span className={styles.ingName}>
+                      {ing.name}
+                      {ing.optional ? <span className={`t-micro ${styles.optional}`}>optional</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
+
+          <div className={styles.abandon}>
+            <Button variant="quiet" bare size="sm" onClick={() => setAbandoning(true)}>
+              Abandon this cook
+            </Button>
+          </div>
         </div>
       </main>
 
-      <nav className={styles.nav} aria-label="Steps">
-        <Button variant="quiet" className={styles.touch} onClick={() => goTo(idx - 1)} disabled={idx === 0}>
-          Previous
+      <nav className={styles.foot} aria-label="Steps">
+        <Button variant="quiet" onClick={() => goTo(idx - 1)} disabled={idx === 0}>
+          <Icon name="chevronLeft" />
+          Back
         </Button>
-        <Button variant={idx >= last ? 'accent' : 'primary'} className={styles.touch} onClick={next}>
-          {idx >= last ? 'Finish' : 'Next'}
-        </Button>
+        <span className={styles.counter} aria-hidden="true">
+          {idx + 1} / {steps.length}
+        </span>
+        <Spacer />
+        {idx >= last ? (
+          <Button variant="accent" onClick={next}>
+            <Icon name="check" />
+            Done, update pantry
+          </Button>
+        ) : (
+          <Button variant="primary" onClick={next}>
+            Next step
+          </Button>
+        )}
       </nav>
 
-      <Sheet open={leaving} onClose={() => setLeaving(false)} title="Leave the cook?">
-        <p className={`t-body ${page.meta}`} style={{ margin: 0 }}>
-          Your step and timers are kept. Resume from the home screen.
-        </p>
-        <div className={page.actions} style={{ justifyContent: 'flex-end' }}>
-          <Button variant="quiet" onClick={() => setLeaving(false)}>
-            Stay
-          </Button>
-          <Button onClick={() => navigate(recipePath)}>Leave</Button>
-        </div>
-      </Sheet>
-
-      <Sheet open={abandoning} onClose={() => setAbandoning(false)} title="Abandon this cook?">
-        <p className={`t-body ${page.meta}`} style={{ margin: 0 }}>
-          Nothing is recorded and the timers are cleared.
-        </p>
-        <div className={page.actions} style={{ justifyContent: 'flex-end' }}>
-          <Button variant="quiet" onClick={() => setAbandoning(false)}>
-            Keep cooking
-          </Button>
-          <Button
-            onClick={() => {
-              clearCookSession()
-              navigate(recipePath, { replace: true })
-            }}
-          >
-            Abandon
-          </Button>
-        </div>
+      <Sheet
+        open={abandoning}
+        onClose={() => setAbandoning(false)}
+        title="Abandon this cook?"
+        lede="Nothing is recorded and the timers are cleared."
+        foot={
+          <>
+            <Button variant="quiet" onClick={() => setAbandoning(false)}>
+              Keep cooking
+            </Button>
+            <Spacer />
+            <Button
+              onClick={() => {
+                clearCookSession()
+                navigate(recipePath, { replace: true })
+              }}
+            >
+              Abandon
+            </Button>
+          </>
+        }
+      >
+        <span />
       </Sheet>
 
       <WithdrawalSheet

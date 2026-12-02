@@ -4,7 +4,7 @@ import { PantryCategory, lookupPackage, packageDefaultsFor } from '@core/index'
 import type { Level, Location, TrackingMode } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { PantryAddBody } from '../api/client'
-import { Button, Chip, Field, FractionPicker, LevelButtons, MicroLabel, Sheet, useToast } from '../components'
+import { Button, Chip, Field, FractionPicker, LevelButtons, MicroLabel, Sheet, Spacer, useToast } from '../components'
 import { usePantry } from '../data'
 import { LOCATIONS, UNITS, errorMessage, words } from '../lib/labels'
 import page from './page.module.css'
@@ -14,11 +14,8 @@ const LEVEL_PACKAGES = ['jar', 'bottle', 'bag', 'box', 'can', 'tube']
 const CATEGORIES = PantryCategory.options
 
 export function AddItemSheet({ open, onClose, initialName }: { open: boolean; onClose: () => void; initialName?: string }) {
-  return (
-    <Sheet open={open} onClose={onClose} title="Add item">
-      <AddForm key={initialName ?? ''} onClose={onClose} initialName={initialName} />
-    </Sheet>
-  )
+  // The form, and with it the sheet, mounts only while open so every opening starts clean.
+  return open ? <AddForm key={initialName ?? ''} onClose={onClose} initialName={initialName} /> : null
 }
 
 function AddForm({ onClose, initialName = '' }: { onClose: () => void; initialName?: string }) {
@@ -98,7 +95,24 @@ function AddForm({ onClose, initialName = '' }: { onClose: () => void; initialNa
   }
 
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <Sheet
+      open
+      onClose={onClose}
+      title="Add item"
+      lede="Name it, say how much is there, and cooking will keep the count."
+      foot={
+        <>
+          <Button variant="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+          <Spacer />
+          <Button type="submit" form="add-item-form" disabled={busy || name.trim() === ''}>
+            Add item
+          </Button>
+        </>
+      }
+    >
+    <form id="add-item-form" className={styles.form} onSubmit={submit}>
       <Field label="Name" autoFocus autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
 
       <div className={styles.row2}>
@@ -217,15 +231,7 @@ function AddForm({ onClose, initialName = '' }: { onClose: () => void; initialNa
           {error}
         </p>
       ) : null}
-
-      <div className={styles.actions}>
-        <Button variant="quiet" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy || name.trim() === ''}>
-          Add item
-        </Button>
-      </div>
     </form>
+    </Sheet>
   )
 }

@@ -16,8 +16,11 @@
 }
 
 .toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   max-width: min(32rem, calc(100% - 2 * var(--s-5)));
-  padding: var(--s-2) var(--s-5);
+  padding: 11px 17px;
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--bone);
@@ -39,4 +42,9 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.icon {
+  flex: 0 0 auto;
+  opacity: 0.8;
 }

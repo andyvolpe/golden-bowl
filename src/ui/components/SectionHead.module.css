@@ -1,0 +1,22 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 11px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.linen {
+  border-bottom-color: var(--linen);
+}
+
+.label {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.note {
+  color: var(--ink-3);
+}

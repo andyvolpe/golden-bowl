@@ -13,3 +13,4 @@ export {
   writeCookSession,
 } from './cookSession'
 export type { StoredCookSession } from './cookSession'
+export { useShoppingCount, announceShoppingChange } from './shopping'

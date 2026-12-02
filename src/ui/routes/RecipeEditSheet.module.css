@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
+  padding-top: var(--s-4);
 }
 
 .two {
@@ -10,34 +11,108 @@
   gap: var(--s-4);
 }
 
-.area {
+.editor {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
 }
 
+.editorHead {
+  display: block;
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.editRow,
+.stepRow {
+  display: grid;
+  align-items: start;
+  gap: var(--s-2);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linen);
+}
+
+.editRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.stepRow {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  padding: 14px 0;
+}
+
+.num {
+  padding-top: 9px;
+  color: var(--brass);
+}
+
+.stepFields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.line,
 .textarea {
   width: 100%;
-  padding: var(--s-3);
+  min-height: 36px;
+  padding: 0 var(--s-3);
   background: var(--bone-raised);
   color: var(--ink);
-  border: 1px solid var(--linen-strong);
+  border: 1px solid var(--linen);
   border-radius: var(--radius);
   font-family: var(--sans);
-  resize: vertical;
   transition: border-color var(--dur-fast) ease-out;
 }
 
-@media (pointer: coarse) {
-  .textarea {
-    font-size: var(--field-touch-size);
-  }
+.textarea {
+  padding: 8px var(--s-3);
+  resize: vertical;
 }
 
+.groupLine {
+  font-family: var(--serif);
+  font-weight: 500;
+}
+
+.timer {
+  max-width: 18rem;
+  font-family: var(--mono);
+}
+
+.line::placeholder,
+.textarea::placeholder {
+  color: var(--ink-3);
+}
+
+.line:focus-visible,
 .textarea:focus-visible {
   border-color: var(--brass);
   outline: 3px solid var(--brass-soft);
   outline-offset: 0;
+}
+
+@media (pointer: coarse) {
+  .line,
+  .textarea {
+    font-size: var(--field-touch-size);
+    min-height: 44px;
+  }
+}
+
+.adders {
+  display: flex;
+  gap: var(--s-2);
+  padding-top: var(--s-2);
 }
 
 .warnings {
@@ -50,4 +125,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
+}
+
+@media (max-width: 479px) {
+  .two {
+    grid-template-columns: 1fr;
+  }
 }

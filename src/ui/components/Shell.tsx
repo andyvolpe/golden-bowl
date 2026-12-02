@@ -1,63 +1,83 @@
 import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
-import { useOnline, usePantry, useSessionUnverified, useWaitingCount } from '../data'
+import { Link, NavLink, useLocation } from 'react-router'
+import { useOnline, usePantry, useSessionUnverified, useShoppingCount, useWaitingCount } from '../data'
 import { cx } from '../lib/cx'
 import { Icon, type IconName } from './Icon'
 import { TimerWatcher } from './TimerWatcher'
 import styles from './Shell.module.css'
 
-const NAV: { to: string; label: string; icon: IconName }[] = [
+const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
+  { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/recipes', label: 'Recipes', icon: 'book' },
   { to: '/pantry', label: 'Pantry', icon: 'jar' },
-  { to: '/list', label: 'List', icon: 'list' },
+  { to: '/list', label: 'List', icon: 'cart' },
 ]
 
-/** Dot plus words, only when something is off: no connection, saved copy, or changes waiting. */
-function OfflineIndicator() {
+/** A 6px dot and a word. Says what the app is doing with the owner's changes. Never colour alone. */
+function SyncMarker() {
   const online = useOnline()
   const waiting = useWaitingCount()
   const { stale } = usePantry()
   const unverified = useSessionUnverified()
-  let text = ''
+  let text = 'Saved'
+  let tone = styles.syncOk
   if (waiting > 0) {
-    const n = `${waiting} ${waiting === 1 ? 'change' : 'changes'} waiting`
-    text = online ? n : `Offline, ${n}`
-  } else if (!online) text = 'Offline'
-  else if (stale || unverified) text = 'Showing saved pantry'
-  if (!text) return null
+    text = `${waiting} waiting`
+    tone = styles.syncWait
+  } else if (!online) {
+    text = 'Offline'
+    tone = styles.syncOff
+  } else if (stale || unverified) {
+    text = 'Saved copy'
+    tone = styles.syncWait
+  }
   return (
-    <span className={cx('t-micro', styles.offline)} role="status">
-      <span className={styles.offlineDot} aria-hidden="true" />
+    <span className={cx(styles.sync, tone)} role="status">
+      <i aria-hidden="true" />
       {text}
     </span>
   )
 }
 
-/** Top bar with wordmark and nav, a bottom bar on narrow screens, and the page measure. */
+/**
+ * The chrome. A sticky bar with the wordmark, and the nav: words with 16px icons at the
+ * right on desktop, a four-tab bar fixed to the bottom on the phone. Section 8.1.
+ */
 export function Shell({ children }: { children: ReactNode }) {
+  const location = useLocation()
+  const listCount = useShoppingCount(location.pathname)
   return (
     <div className={styles.shell}>
       <header className={styles.bar}>
         <div className={styles.barInner}>
-          <Link to="/" className={cx('t-display-3', styles.wordmark)}>
-            Golden Bowl
+          <Link to="/" className={styles.brand}>
+            <b>Golden Bowl</b>
+            <span className={styles.dotmark} aria-hidden="true" />
           </Link>
-          <OfflineIndicator />
-          <nav className={styles.nav} aria-label="Main">
+          <nav className={styles.nav} aria-label="Sections">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
-                className={({ isActive }) => cx('t-micro', styles.link, isActive && styles.active)}
+                end={n.end}
+                className={({ isActive }) => cx(styles.link, isActive && styles.active)}
               >
-                <Icon name={n.icon} size={18} className={styles.linkIcon} />
-                <span>{n.label}</span>
+                <Icon name={n.icon} size={16} className={styles.linkIcon} />
+                <span className={styles.linkLabel}>{n.label}</span>
+                {n.to === '/list' && listCount > 0 ? (
+                  <span className={styles.badge} aria-label={`${listCount} to buy`}>
+                    {listCount}
+                  </span>
+                ) : null}
               </NavLink>
             ))}
           </nav>
+          <SyncMarker />
         </div>
       </header>
-      <main className={styles.main}>{children}</main>
+      <main className={cx(styles.main, styles.view)} key={location.pathname}>
+        {children}
+      </main>
       <TimerWatcher />
     </div>
   )

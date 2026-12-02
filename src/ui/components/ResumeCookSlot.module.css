@@ -1,24 +1,29 @@
 .slot {
-  margin-top: var(--s-7);
-}
-
-.head {
-  display: block;
-  padding-bottom: var(--s-3);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: var(--s-6);
+  padding: 14px 0;
+  border-top: 1px solid var(--linen);
   border-bottom: 1px solid var(--linen);
 }
 
-.row {
-  grid-template-columns: minmax(0, 1fr) auto;
+.icon {
+  flex: none;
+  color: var(--brass);
 }
 
-.note {
+.text {
+  flex: 1 1 14rem;
+  min-width: 0;
   margin: 0;
-  color: var(--ink-3);
+  font-size: 14px;
+  line-height: 1.4;
 }
 
 .actions {
   display: flex;
-  justify-content: flex-end;
-  gap: var(--s-2);
+  gap: 8px;
+  flex: none;
 }

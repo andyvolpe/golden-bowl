@@ -1,22 +1,54 @@
-.intro {
-  margin: 0;
+.message {
+  margin: var(--s-4) 0 0;
 }
 
-.head {
-  display: block;
-  padding-bottom: var(--s-2);
+.group {
+  margin-top: var(--s-5);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row,
+.levelRow,
+.untrackedRow {
+  display: grid;
+  align-items: center;
+  column-gap: 12px;
+  padding: 11px 0;
   border-bottom: 1px solid var(--linen);
 }
 
-.qtyRow {
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+.row {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: start;
 }
 
+.levelRow {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 8px;
+}
+
+.untrackedRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.checkWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
 .check {
-  width: 20px;
-  height: 20px;
-  margin: 12px;
+  width: 17px;
+  height: 17px;
+  margin: 0;
   accent-color: var(--brass);
   cursor: pointer;
 }
@@ -24,44 +56,98 @@
 .nameCell {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
+}
+
+.row .nameCell {
+  padding-top: 5px;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 520;
+  line-height: 1.4;
+}
+
+.detail {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--amber);
+}
+
+.flagDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
 }
 
 .amount {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  width: 9rem;
+  gap: 8px;
+  padding-top: 1px;
 }
 
-.amount input {
-  text-align: right;
+.input {
+  width: 76px;
+  min-height: 34px;
+  padding: 0 var(--s-2);
+  background: var(--bone-raised);
+  color: var(--ink);
+  border: 1px solid var(--linen-strong);
+  border-radius: var(--radius);
   font-family: var(--mono);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  transition: border-color var(--dur-fast) ease-out;
 }
 
-.levelRow {
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--s-2);
+.input:focus-visible {
+  border-color: var(--brass);
+  outline: 3px solid var(--brass-soft);
+  outline-offset: 0;
 }
 
-.untrackedRow {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+.unit {
+  min-width: 3ch;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
 }
 
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--s-2);
+@media (pointer: coarse) {
+  .input {
+    min-height: 44px;
+    font-size: var(--field-touch-size);
+  }
+  .checkWrap {
+    width: 44px;
+    height: 44px;
+  }
+  .row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+  .row .nameCell {
+    padding-top: 12px;
+  }
 }
 
-@media (max-width: 639px) {
-  .qtyRow {
-    grid-template-columns: 44px minmax(0, 1fr);
+@media (max-width: 479px) {
+  .row {
+    grid-template-columns: 32px minmax(0, 1fr);
   }
   .amount {
     grid-column: 2;
-    width: 100%;
   }
 }

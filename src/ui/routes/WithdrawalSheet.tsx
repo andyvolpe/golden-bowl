@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { fmtAmt } from '@core/index'
-import type { Level, WithdrawalPlan } from '@core/index'
+import { fmtAmt, fmtQty } from '@core/index'
+import type { Level, WithdrawalLine, WithdrawalPlan } from '@core/index'
 import { api } from '../api/client'
-import { Button, Field, LevelButtons, MicroLabel, Row, Sheet, useToast } from '../components'
-import { clearCookSession, usePantry } from '../data'
+import { Button, Icon, LevelButtons, SectionHead, Sheet, Spacer, useToast } from '../components'
+import { clearCookSession, readCookSession, usePantry } from '../data'
 import { errorMessage, trimNumber } from '../lib/labels'
 import page from './page.module.css'
 import styles from './WithdrawalSheet.module.css'
@@ -20,17 +20,23 @@ type Props = {
 }
 
 /** The one place a cook touches the pantry: a plan to confirm, never a silent deduction. */
-export function WithdrawalSheet({ open, onClose, ...rest }: Props) {
-  return (
-    <Sheet open={open} onClose={onClose} title="Record this cook">
-      <Body onClose={onClose} {...rest} />
-    </Sheet>
-  )
+export function WithdrawalSheet({ open, ...rest }: Props) {
+  if (!open) return null
+  return <Withdrawal {...rest} />
 }
 
 type LineState = { checked: boolean; amount: string }
 
-function Body({ onClose, recipeId, title, servings, clientId }: Omit<Props, 'open'>) {
+/** What is worth saying under a line, in the order the owner needs it. */
+function lineNotes(l: WithdrawalLine): { facts: string; flag: string | null } {
+  const facts = l.manual ? '' : `Have ${fmtQty(l.inStock, l.unit)}. Recipe uses ${fmtQty(l.amount, l.unit)}`
+  if (l.manual) return { facts, flag: 'Units do not match, enter it yourself' }
+  if (l.inStock <= 0) return { facts, flag: 'None in stock, enter what you used' }
+  if (l.capped) return { facts, flag: 'Capped at what was there' }
+  return { facts, flag: null }
+}
+
+function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props, 'open'>) {
   const navigate = useNavigate()
   const toast = useToast()
   const { reload } = usePantry()
@@ -69,11 +75,13 @@ function Body({ onClose, recipeId, title, servings, clientId }: Omit<Props, 'ope
     setLines((cur) => ({ ...cur, [id]: { ...cur[id]!, ...patch } }))
 
   const leave = () => {
-    clearCookSession()
+    // Only this recipe's own session ends here. Cooking it already, from the recipe page, must
+    // not wipe a cook in progress for something else.
+    if (readCookSession()?.recipeId === recipeId) clearCookSession()
     navigate(`/recipes/${encodeURIComponent(recipeId)}`, { replace: true })
   }
 
-  /** One call for both Record and Skip. Skip sends no lines, so the cook still reaches the log. */
+  /** One call for both Withdraw and Skip. Skip sends no lines, so the cook still reaches the log. */
   async function submit(skip: boolean) {
     if (busy) return
     if (!skip && !plan) return
@@ -114,140 +122,143 @@ function Body({ onClose, recipeId, title, servings, clientId }: Omit<Props, 'ope
     navigate('/pantry', { state: { addItemName: name } })
   }
 
-  if (loadError) {
-    return (
-      <>
-        <p role="alert" className={`t-small ${page.error}`}>
-          {loadError}
-        </p>
-        {error ? (
-          <p role="alert" className={`t-small ${page.error}`}>
-            {error}
-          </p>
-        ) : null}
-        <div className={page.actions} style={{ justifyContent: 'flex-end' }}>
-          <Button variant="quiet" onClick={onClose} disabled={busy}>
-            Back to the cook
-          </Button>
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Withdraw from the pantry"
+      lede={`Cooked ${title} for ${servings}. Adjust anything that is off, then confirm. Nothing changes until you do.`}
+      foot={
+        <>
           <Button variant="quiet" onClick={() => void submit(true)} disabled={busy}>
             Skip
           </Button>
-        </div>
-      </>
-    )
-  }
-  if (!plan) return <p className={`t-body ${page.empty}`}>Working out what you used.</p>
+          <Spacer />
+          <Button variant="quiet" bare onClick={onClose} disabled={busy}>
+            Back
+          </Button>
+          <Button variant="accent" onClick={() => void submit(false)} disabled={busy || !plan}>
+            <Icon name="check" />
+            Withdraw and log
+          </Button>
+        </>
+      }
+    >
+      {loadError ? (
+        <p role="alert" className={`t-small ${page.error} ${styles.message}`}>
+          {loadError}
+        </p>
+      ) : !plan ? (
+        <p className={`t-small ${styles.message} ${page.meta}`}>Working out what you used.</p>
+      ) : (
+        <>
+          {plan.lines.length > 0 ? (
+            <section aria-labelledby="wd-qty" className={styles.group}>
+              <SectionHead id="wd-qty" as="h3" rule="linen">
+                Used from the pantry
+              </SectionHead>
+              <ul className={styles.list}>
+                {plan.lines.map((l) => {
+                  const s = lines[l.pantryItemId]
+                  if (!s) return null
+                  const { facts, flag } = lineNotes(l)
+                  return (
+                    <li key={l.pantryItemId} className={styles.row}>
+                      <label className={styles.checkWrap}>
+                        <input
+                          type="checkbox"
+                          className={styles.check}
+                          checked={s.checked}
+                          aria-label={`Withdraw ${l.name}`}
+                          onChange={(e) => setLine(l.pantryItemId, { checked: e.target.checked })}
+                        />
+                      </label>
+                      <div className={styles.nameCell}>
+                        <span className={styles.name}>{l.name}</span>
+                        {facts ? <span className={styles.detail}>{facts}</span> : null}
+                        {flag ? (
+                          <span className={`${styles.detail} ${styles.flag}`}>
+                            <span className={styles.flagDot} aria-hidden="true" />
+                            {flag}
+                          </span>
+                        ) : null}
+                        {l.note ? <span className={styles.detail}>{l.note}</span> : null}
+                      </div>
+                      <div className={styles.amount}>
+                        <input
+                          className={styles.input}
+                          aria-label={`Amount of ${l.name} used`}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          value={s.amount}
+                          onChange={(e) => {
+                            const v = e.target.value
+                            // Typing an amount into an unchecked line means the owner wants it.
+                            setLine(l.pantryItemId, { amount: v, ...(v.trim() !== '' && !s.checked ? { checked: true } : {}) })
+                          }}
+                        />
+                        <span className={styles.unit}>{l.unit || 'whole'}</span>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ) : null}
 
-  return (
-    <>
-      <p className={`t-small ${page.meta} ${styles.intro}`}>
-        {title}, {servings} {servings === 1 ? 'serving' : 'servings'}. Nothing changes until you record it.
-      </p>
+          {plan.levelLines.length > 0 ? (
+            <section aria-labelledby="wd-level" className={styles.group}>
+              <SectionHead id="wd-level" as="h3" rule="linen">
+                Running low on any of these?
+              </SectionHead>
+              <ul className={styles.list}>
+                {plan.levelLines.map((l) => (
+                  <li key={l.pantryItemId} className={styles.levelRow}>
+                    <div className={styles.nameCell}>
+                      <span className={styles.name}>{l.name}</span>
+                      <span className={styles.detail}>{l.ingredientNames.join(', ')}</span>
+                    </div>
+                    <LevelButtons
+                      label={`Level of ${l.name}`}
+                      value={levels[l.pantryItemId] ?? null}
+                      onChange={(level) =>
+                        setLevels((cur) => ({ ...cur, [l.pantryItemId]: cur[l.pantryItemId] === level ? null : level }))
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-      {plan.lines.length > 0 ? (
-        <section aria-labelledby="wd-qty">
-          <MicroLabel as="h3" id="wd-qty" className={styles.head}>
-            Used from the pantry
-          </MicroLabel>
-          {plan.lines.map((l) => {
-            const s = lines[l.pantryItemId]
-            if (!s) return null
-            const out = l.inStock <= 0
-            return (
-              <Row key={l.pantryItemId} className={styles.qtyRow}>
-                <input
-                  type="checkbox"
-                  className={styles.check}
-                  checked={s.checked}
-                  aria-label={`Withdraw ${l.name}`}
-                  onChange={(e) => setLine(l.pantryItemId, { checked: e.target.checked })}
-                />
-                <div className={styles.nameCell}>
-                  <span className="t-body">{l.name}</span>
-                  {l.capped && !out ? <span className={`t-small ${page.meta}`}>capped at what was in stock</span> : null}
-                  {l.note ? <span className={`t-small ${page.meta}`}>{l.note}</span> : null}
-                  {l.manual ? <span className={`t-small ${page.meta}`}>enter what you used</span> : null}
-                  {out ? (
-                    <span className={`t-small ${page.meta}`}>out of stock, enter what you used if you bought some</span>
-                  ) : null}
-                </div>
-                <div className={styles.amount}>
-                  <Field
-                    aria-label={`Amount of ${l.name} used`}
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={s.amount}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      // Typing an amount into an unchecked line means the owner wants it.
-                      setLine(l.pantryItemId, { amount: v, ...(v.trim() !== '' && !s.checked ? { checked: true } : {}) })
-                    }}
-                  />
-                  <span className={`t-small ${page.meta}`}>{l.unit || 'whole'}</span>
-                </div>
-              </Row>
-            )
-          })}
-        </section>
-      ) : null}
-
-      {plan.levelLines.length > 0 ? (
-        <section aria-labelledby="wd-level">
-          <MicroLabel as="h3" id="wd-level" className={styles.head}>
-            Running low on any of these?
-          </MicroLabel>
-          {plan.levelLines.map((l) => (
-            <Row key={l.pantryItemId} className={styles.levelRow}>
-              <div className={styles.nameCell}>
-                <span className="t-body">{l.name}</span>
-                <span className={`t-small ${page.meta}`}>{l.ingredientNames.join(', ')}</span>
-              </div>
-              <LevelButtons
-                label={`Level of ${l.name}`}
-                value={levels[l.pantryItemId] ?? null}
-                onChange={(level) =>
-                  setLevels((cur) => ({ ...cur, [l.pantryItemId]: cur[l.pantryItemId] === level ? null : level }))
-                }
-              />
-            </Row>
-          ))}
-        </section>
-      ) : null}
-
-      {plan.untracked.length > 0 ? (
-        <section aria-labelledby="wd-untracked">
-          <MicroLabel as="h3" id="wd-untracked" className={styles.head}>
-            Not tracked
-          </MicroLabel>
-          {plan.untracked.map((u, i) => (
-            <Row key={`${u.ingredientName}-${i}`} className={styles.untrackedRow}>
-              <span className="t-body">{u.ingredientName}</span>
-              <span className={`t-small ${page.meta}`}>{fmtAmt(u.amount, u.unit)}</span>
-              <Button variant="quiet" onClick={() => track(u.ingredientName)}>
-                Track this
-              </Button>
-            </Row>
-          ))}
-        </section>
-      ) : null}
+          {plan.untracked.length > 0 ? (
+            <section aria-labelledby="wd-untracked" className={styles.group}>
+              <SectionHead id="wd-untracked" as="h3" rule="linen">
+                Not tracked
+              </SectionHead>
+              <ul className={styles.list}>
+                {plan.untracked.map((u, i) => (
+                  <li key={`${u.ingredientName}-${i}`} className={styles.untrackedRow}>
+                    <div className={styles.nameCell}>
+                      <span className={styles.name}>{u.ingredientName}</span>
+                      <span className={styles.detail}>{fmtAmt(u.amount, u.unit)}</span>
+                    </div>
+                    <Button variant="quiet" size="sm" onClick={() => track(u.ingredientName)}>
+                      Track this
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
 
       {error ? (
-        <p role="alert" className={`t-small ${page.error}`}>
+        <p role="alert" className={`t-small ${page.error} ${styles.message}`}>
           {error}
         </p>
       ) : null}
-
-      <div className={styles.footer}>
-        <Button variant="quiet" onClick={onClose} disabled={busy}>
-          Back to the cook
-        </Button>
-        <Button variant="quiet" onClick={() => void submit(true)} disabled={busy}>
-          Skip
-        </Button>
-        <Button variant="accent" onClick={() => void submit(false)} disabled={busy}>
-          Record cook
-        </Button>
-      </div>
-    </>
+    </Sheet>
   )
 }

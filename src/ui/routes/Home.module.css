@@ -1,136 +1,49 @@
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+.greeting {
+  margin: var(--s-6) 0 var(--s-6);
+  font-weight: 400;
+  color: var(--ink);
 }
 
-/* Three doors. Hairline rows, the icon leads, the serif label follows. */
 .doors {
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--linen);
+  max-width: 720px;
 }
 
-.door {
-  position: relative;
-  display: grid;
-  grid-template-columns: 28px 1fr auto 18px;
-  align-items: center;
-  column-gap: var(--s-5);
-  padding: var(--s-5) var(--s-3);
-  margin-inline: calc(-1 * var(--s-3));
-  border-bottom: 1px solid var(--linen);
-  color: var(--ink);
-  text-decoration: none;
+.doors .door {
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  column-gap: 20px;
+  padding-block: 22px;
   min-height: 72px;
-  transition: background var(--dur-fast) ease-out;
 }
 
-.door::before,
-.glance::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--brass);
-  opacity: 0;
-  transition: opacity var(--dur-fast) ease-out;
-}
-
-@media (hover: hover) {
-  .door:hover,
-  .glance:hover {
-    background: var(--bone-sunk);
-  }
-  .door:hover::before,
-  .glance:hover::before {
-    opacity: 1;
-  }
-}
-
-.door:focus-visible::before,
-.glance:focus-visible::before {
-  opacity: 1;
-}
-
-.doorIcon {
+.icon {
   color: var(--ink-2);
 }
 
-.doorLabel {
-  font-weight: 400;
-}
-
-.doorMeta {
-  color: var(--ink-3);
-  text-align: right;
-}
-
-.doorChevron {
-  color: var(--ink-3);
-}
-
-/* Two glances, further down the page. */
-.glances {
-  margin-top: var(--s-8);
-}
-
-.glanceHead {
-  padding-bottom: var(--s-3);
-  border-bottom: 1px solid var(--linen);
-}
-
-.glance {
-  position: relative;
-  display: grid;
-  grid-template-columns: 22px 1fr 18px;
-  align-items: center;
-  column-gap: var(--s-4);
-  padding: 15px var(--s-3);
-  margin-inline: calc(-1 * var(--s-3));
-  border-bottom: 1px solid var(--linen);
-  color: var(--ink);
-  text-decoration: none;
-  min-height: 56px;
-  transition: background var(--dur-fast) ease-out;
-}
-
-.glanceIcon {
-  color: var(--ink-3);
-}
-
-.glanceAlert .glanceIcon {
-  color: var(--amber);
-}
-
-.glanceText {
+.text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
-.glanceDetail {
+.label {
+  font-family: var(--serif);
+  font-variation-settings: "WONK" 0, "SOFT" 30;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+}
+
+.sub {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.chevron {
   color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.error {
-  color: var(--clay);
-  margin: var(--s-4) 0 0;
-}
-
-@media (max-width: 479px) {
-  .door {
-    column-gap: var(--s-4);
-    padding-block: var(--s-4);
-    min-height: 64px;
-  }
 }

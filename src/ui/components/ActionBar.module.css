@@ -1,0 +1,22 @@
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 42px calc(-1 * var(--gutter)) -120px;
+  padding: 14px var(--gutter) calc(14px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bone) 94%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--linen-strong);
+}
+
+@media (max-width: 759px) {
+  .bar {
+    margin: 34px calc(-1 * var(--gutter)) -96px;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}

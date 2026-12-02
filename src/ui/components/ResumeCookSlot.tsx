@@ -1,13 +1,13 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { clearCookSession, useCookSession, useResource } from '../data'
 import { Button } from './Button'
-import { MicroLabel } from './MicroLabel'
-import { Row, RowControl, RowLink } from './Row'
-import { Sheet } from './Sheet'
+import { Icon } from './Icon'
+import { Sheet, Spacer } from './Sheet'
 import styles from './ResumeCookSlot.module.css'
 
-/** The resume banner for a cook in progress on this device. Renders nothing without one. */
+/** The resume row for a cook in progress on this device. Renders nothing without one. */
 export function ResumeCookSlot() {
   const session = useCookSession()
   if (!session) return null
@@ -15,6 +15,7 @@ export function ResumeCookSlot() {
 }
 
 function Resume({ recipeId, stepIndex }: { recipeId: string; stepIndex: number }) {
+  const navigate = useNavigate()
   const recipe = useResource(() => api.recipes.get(recipeId), [recipeId])
   const [confirming, setConfirming] = useState(false)
   const title = recipe.data?.title ?? recipeId
@@ -22,36 +23,43 @@ function Resume({ recipeId, stepIndex }: { recipeId: string; stepIndex: number }
   const step = total ? Math.min(stepIndex + 1, total) : stepIndex + 1
 
   return (
-    <section className={styles.slot} aria-labelledby="resume-h">
-      <MicroLabel as="h2" id="resume-h" className={styles.head}>
-        Cook in progress
-      </MicroLabel>
-      <Row className={styles.row}>
-        <RowLink to={`/recipes/${encodeURIComponent(recipeId)}/cook`} className="t-body">
-          Resume {title}, step {step}
-          {total ? ` of ${total}` : ''}
-        </RowLink>
-        <RowControl>
-          <Button variant="quiet" onClick={() => setConfirming(true)}>
-            Abandon
-          </Button>
-        </RowControl>
-      </Row>
-      <Sheet open={confirming} onClose={() => setConfirming(false)} title="Abandon this cook?">
-        <p className={styles.note}>Nothing is recorded and the timers are cleared.</p>
-        <div className={styles.actions}>
-          <Button variant="quiet" onClick={() => setConfirming(false)}>
-            Keep
-          </Button>
-          <Button
-            onClick={() => {
-              clearCookSession()
-              setConfirming(false)
-            }}
-          >
-            Abandon
-          </Button>
-        </div>
+    <section className={styles.slot} aria-label="Cook in progress">
+      <Icon name="flame" size={18} className={styles.icon} />
+      <p className={styles.text}>
+        Cooking {title}, step {step}
+        {total ? ` of ${total}` : ''}
+      </p>
+      <div className={styles.actions}>
+        <Button size="sm" onClick={() => navigate(`/recipes/${encodeURIComponent(recipeId)}/cook`)}>
+          Resume
+        </Button>
+        <Button size="sm" variant="quiet" onClick={() => setConfirming(true)}>
+          Abandon
+        </Button>
+      </div>
+      <Sheet
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title="Abandon this cook?"
+        lede="Nothing is recorded and the timers are cleared."
+        foot={
+          <>
+            <Button variant="quiet" onClick={() => setConfirming(false)}>
+              Keep
+            </Button>
+            <Spacer />
+            <Button
+              onClick={() => {
+                clearCookSession()
+                setConfirming(false)
+              }}
+            >
+              Abandon
+            </Button>
+          </>
+        }
+      >
+        <span />
       </Sheet>
     </section>
   )
