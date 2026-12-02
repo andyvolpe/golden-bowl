@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { qtyFromLevel } from '@core/index'
-import type { PantryItem } from '@core/index'
+import { pendingDeltaFor, qtyFromLevel } from '@core/index'
+import type { PantryItem, QueueState } from '@core/index'
 import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { errorMessage } from '../lib/labels'
+import { useOnline, useQueue, startReplay } from './queue'
+import { readPantrySnapshot, writePantrySnapshot } from './snapshot'
 import { submitAdjustment } from './submitAdjustment'
 import type { AdjustRequest } from './submitAdjustment'
 
@@ -12,6 +14,8 @@ type PantryStore = {
   items: PantryItem[]
   loading: boolean
   error: string | null
+  /** True while showing the saved copy because the list could not be fetched. */
+  stale: boolean
   reload: () => void
   /** Optimistic. Resolves true when the server accepted it, false after a revert. */
   adjust: (itemId: string, request: AdjustRequest) => Promise<boolean>
@@ -32,19 +36,47 @@ function applyLocally(item: PantryItem, req: AdjustRequest): PantryItem {
   return { ...item, qty: round6(qty) }
 }
 
+/** Last-known server items plus whatever is still waiting in the queue. */
+function withPending(base: PantryItem[], q: QueueState): PantryItem[] {
+  const live = q.entries.filter((e) => e.state === 'pending' || e.state === 'sent')
+  if (live.length === 0) return base
+  return base.map((item) => {
+    const mine = live.filter((e) => e.input.pantryItemId === item.id)
+    if (mine.length === 0) return item
+    // A level tap sets the quantity outright; deltas after it stack on top.
+    let lastLevel = -1
+    mine.forEach((e, i) => {
+      if (e.input.level !== undefined) lastLevel = i
+    })
+    if (lastLevel === -1) return { ...item, qty: round6(Math.max(0, item.qty + pendingDeltaFor(q, item.id))) }
+    let qty = qtyFromLevel(mine[lastLevel]!.input.level!)
+    for (const e of mine.slice(lastLevel + 1)) qty = Math.max(0, qty + (e.input.delta ?? 0))
+    return { ...item, qty: round6(qty) }
+  })
+}
+
 /** Loads the pantry list once per page load and holds it for every route. */
 export function PantryProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
-  const [items, setItems] = useState<PantryItem[]>([])
+  const [base, setBase] = useState<PantryItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [stale, setStale] = useState(false)
   const [tick, setTick] = useState(0)
-  const ref = useRef<PantryItem[]>([])
-  const inflight = useRef(new Map<string, number>())
+  const queue = useQueue()
+  const online = useOnline()
 
-  const commit = useCallback((fn: (cur: PantryItem[]) => PantryItem[]) => {
-    ref.current = fn(ref.current)
-    setItems(ref.current)
+  const items = useMemo(() => withPending(base, queue), [base, queue])
+  const itemsRef = useRef(items)
+  itemsRef.current = items
+
+  // Server-sourced base changes are saved so the app can open offline.
+  const commitServer = useCallback((fn: (cur: PantryItem[]) => PantryItem[]) => {
+    setBase((cur) => {
+      const next = fn(cur)
+      writePantrySnapshot(next)
+      return next
+    })
   }, [])
 
   useEffect(() => {
@@ -54,53 +86,74 @@ export function PantryProvider({ children }: { children: ReactNode }) {
       .list()
       .then((list) => {
         if (!live) return
-        commit(() => list.filter((i) => !i.archivedAt))
+        const active = list.filter((i) => !i.archivedAt)
+        writePantrySnapshot(active)
+        setBase(active)
+        setStale(false)
         setError(null)
       })
-      .catch((e: unknown) => live && setError(errorMessage(e)))
+      .catch((e: unknown) => {
+        if (!live) return
+        const saved = readPantrySnapshot()
+        if (saved) {
+          setBase(saved)
+          setStale(true)
+          setError(null)
+        } else setError(errorMessage(e))
+      })
       .finally(() => live && setLoading(false))
     return () => {
       live = false
     }
-  }, [tick, commit])
+  }, [tick])
+
+  // Coming back online while showing the saved copy: fetch the real one.
+  useEffect(() => {
+    if (online && stale) setTick((t) => t + 1)
+  }, [online, stale])
+
+  useEffect(
+    () =>
+      startReplay((e) => {
+        if (e.type === 'acked') {
+          const item = e.result.item
+          commitServer((cur) => (cur.some((i) => i.id === item.id) ? cur.map((i) => (i.id === item.id ? item : i)) : cur))
+        } else {
+          toast(`That change did not save. ${e.message}`, 'clay')
+          setTick((t) => t + 1)
+        }
+      }),
+    [commitServer, toast],
+  )
 
   const adjust = useCallback(
     async (itemId: string, request: AdjustRequest): Promise<boolean> => {
-      const prev = ref.current.find((i) => i.id === itemId)
+      const prev = itemsRef.current.find((i) => i.id === itemId)
       if (!prev) return false
       const next = applyLocally(prev, request)
       if (next.qty === prev.qty && request.level === undefined) return true
-      commit((cur) => cur.map((i) => (i.id === itemId ? next : i)))
-      inflight.current.set(itemId, (inflight.current.get(itemId) ?? 0) + 1)
       try {
-        const result = await submitAdjustment(itemId, request, prev.qty)
-        // Only take the server copy when no later tap is still in flight for this item.
-        if ((inflight.current.get(itemId) ?? 1) <= 1) {
-          commit((cur) => cur.map((i) => (i.id === itemId ? result.item : i)))
-        }
+        await submitAdjustment(itemId, request, prev.qty)
         return true
       } catch (e) {
-        commit((cur) => cur.map((i) => (i.id === itemId ? prev : i)))
         toast(`Could not save that change. ${errorMessage(e)}`, 'clay')
         return false
-      } finally {
-        inflight.current.set(itemId, Math.max(0, (inflight.current.get(itemId) ?? 1) - 1))
       }
     },
-    [commit, toast],
+    [toast],
   )
 
   const upsert = useCallback(
     (item: PantryItem) =>
-      commit((cur) => (cur.some((i) => i.id === item.id) ? cur.map((i) => (i.id === item.id ? item : i)) : [...cur, item])),
-    [commit],
+      commitServer((cur) => (cur.some((i) => i.id === item.id) ? cur.map((i) => (i.id === item.id ? item : i)) : [...cur, item])),
+    [commitServer],
   )
-  const remove = useCallback((itemId: string) => commit((cur) => cur.filter((i) => i.id !== itemId)), [commit])
+  const remove = useCallback((itemId: string) => commitServer((cur) => cur.filter((i) => i.id !== itemId)), [commitServer])
   const reload = useCallback(() => setTick((t) => t + 1), [])
 
   const value = useMemo<PantryStore>(
-    () => ({ items, loading, error, reload, adjust, upsert, remove }),
-    [items, loading, error, reload, adjust, upsert, remove],
+    () => ({ items, loading, error, stale, reload, adjust, upsert, remove }),
+    [items, loading, error, stale, reload, adjust, upsert, remove],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
