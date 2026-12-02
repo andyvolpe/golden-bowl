@@ -199,6 +199,24 @@ export const PantryItemInput = PantryItem.omit({ updatedAt: true }).extend({
 })
 export type PantryItemInput = z.infer<typeof PantryItemInput>
 
+/**
+ * Partial edit of a pantry item. Quantity is never patched here: a change of tracking mode
+ * converts it and writes a correction adjustment. `unit` is only read when switching a level
+ * item to quantity tracking and names the base unit the quantity will be kept in.
+ */
+export const PantryItemPatch = z.object({
+  name: z.string().min(1).optional(),
+  par: z.number().min(0).optional(),
+  category: PantryCategory.optional(),
+  location: Location.optional(),
+  tags: z.array(z.string()).optional(),
+  packageUnit: z.string().nullable().optional(),
+  packageContains: z.number().positive().nullable().optional(),
+  trackingMode: TrackingMode.optional(),
+  unit: Unit.optional(),
+})
+export type PantryItemPatch = z.infer<typeof PantryItemPatch>
+
 /** Package: "The unit a pantry item is bought and handled in... and how much of the item's base unit one package contains." */
 export const Package = z.object({
   unit: z.string(),

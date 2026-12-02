@@ -4,6 +4,7 @@ import {
   AdjustInput,
   PantryCategory,
   PantryItemInput,
+  PantryItemPatch,
   RecipeCategory,
   RecipeInput,
   ShoppingLineInput,
@@ -46,6 +47,7 @@ const PantryAddBody = PantryItemInput.omit({ trackingMode: true }).extend({
   trackingMode: TrackingMode.optional(),
   clientId: z.string().min(1),
 })
+const PantryPatchBody = PantryItemPatch.extend({ clientId: z.string().min(1).optional() })
 const ShoppingAddBody = z.object({ lines: z.array(ShoppingLineInput) })
 const BoughtBody = z.object({ restock: z.boolean().optional(), clientId: z.string().optional() })
 const ClearBody = z.object({ ids: z.array(z.string()).optional() })
@@ -99,9 +101,8 @@ async function route(
       return item ? json(item) : error(404, `Pantry item not found: ${b}`)
     }
     if (n === 2 && m === 'PATCH') {
-      // The pantry service has no update function yet (name, par, category, location, tags,
-      // package, trackingMode). Left unimplemented rather than editing state outside a service.
-      return error(501, 'Editing pantry item fields is not implemented yet')
+      const { clientId, ...patch } = await parseJson(req, PantryPatchBody)
+      return json(await s.pantry.update(b!, patch, { clientId: clientId ?? crypto.randomUUID(), source: 'ui' }))
     }
     if (n === 3 && b && c === 'archive' && m === 'POST') return json(await s.pantry.archive(b))
     if (n === 3 && b && c === 'history' && m === 'GET') {

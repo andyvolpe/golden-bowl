@@ -55,7 +55,7 @@ describe('rest api', () => {
     expect(again.duplicate).toBe(true)
     const history = await (await call('GET', 'pantry/flour/history')).json()
     expect(history).toHaveLength(2)
-    expect((await call('PATCH', 'pantry/flour', { par: 5 })).status).toBe(501)
+    expect((await call('PATCH', 'pantry/flour', { par: 5 })).status).toBe(200)
     expect((await call('GET', 'nothing/here')).status).toBe(404)
   })
 

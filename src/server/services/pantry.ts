@@ -5,10 +5,13 @@ import {
   type Adjustment,
   PantryCategory,
   PantryItemInput,
+  PantryItemPatch,
   type PantryItem,
   Source,
   TrackingMode,
+  findTypicalPackage,
   fmtQty,
+  levelFromQty,
   lookupPackage,
   packageDefaultsFor,
   qtyFromLevel,
@@ -213,7 +216,8 @@ export function createPantryService(db: Db) {
           // The package is the base unit, with contents of one.
           unit = packageUnit ?? input.unit
           packageUnit = packageUnit ?? (input.unit || null)
-          packageContains = 1
+          // contains stays information about one package; qty is in packages.
+          packageContains = packageContains ?? 1
           qty = qtyFromLevel(input.level ?? 'full')
           par = LEVEL_PAR
         } else if (input.packagesOnHand != null) {
@@ -265,6 +269,105 @@ export function createPantryService(db: Db) {
     /** Change a quantity. One transaction, idempotent on client id. */
     async adjust(input: AdjustInput): Promise<AdjustResult> {
       return db.transaction((tx) => applyAdjustment(tx as unknown as Db, input))
+    },
+
+    /**
+     * Edit item fields in one transaction. A tracking mode change carries the quantity across
+     * and writes one `correction` adjustment for the delta; any other edit writes none.
+     */
+    async update(
+      id: string,
+      raw: PantryItemPatch,
+      meta: { clientId: string; source: Source },
+    ): Promise<PantryItem> {
+      const patch = PantryItemPatch.parse(raw)
+      const clientId = z.string().min(1).parse(meta.clientId)
+      const source = Source.parse(meta.source)
+
+      return db.transaction(async (tx) => {
+        const [prior] = await tx
+          .select()
+          .from(pantryAdjustments)
+          .where(eq(pantryAdjustments.clientId, clientId))
+        if (prior) {
+          const [it] = await tx.select().from(pantryItems).where(eq(pantryItems.id, prior.pantryItemId))
+          return toPantryItem(it!)
+        }
+
+        const row = await lockItem(tx as unknown as Db, id)
+        if (row.archivedAt) throw new Error(`Pantry item is archived: ${id}`)
+
+        const set: Partial<typeof pantryItems.$inferInsert> = { updatedAt: new Date() }
+        if (patch.name !== undefined) set.name = patch.name
+        if (patch.par !== undefined) set.par = patch.par
+        if (patch.category !== undefined) set.category = patch.category
+        if (patch.location !== undefined) set.location = patch.location
+        if (patch.tags !== undefined) set.tags = patch.tags
+        if (patch.packageUnit !== undefined) set.packageUnit = patch.packageUnit
+        if (patch.packageContains !== undefined) set.packageContains = patch.packageContains
+
+        const packageUnit = patch.packageUnit !== undefined ? patch.packageUnit : row.packageUnit
+        const packageContains =
+          patch.packageContains !== undefined ? patch.packageContains : row.packageContains
+        const name = patch.name ?? row.name
+        const category = (patch.category ?? row.category) as PantryCategory
+
+        let adjustment: { delta: number; unit: string; note: string } | null = null
+        if (patch.trackingMode && patch.trackingMode !== row.trackingMode) {
+          const oldDesc = `${fmtQty(row.qty, row.unit)}${row.unit ? '' : ' (count)'}`
+          if (patch.trackingMode === 'level') {
+            const packages =
+              packageContains != null ? row.qty / packageContains : row.qty > 0 ? 1 : 0
+            const newQty = qtyFromLevel(levelFromQty(packages))
+            const unit = packageUnit ?? row.unit
+            set.trackingMode = 'level'
+            set.qty = newQty
+            set.unit = unit
+            set.par = LEVEL_PAR
+            if (packageUnit == null) set.packageUnit = unit || null
+            adjustment = {
+              delta: round6(newQty - row.qty),
+              unit,
+              note: `switched to level tracking (was ${oldDesc})`,
+            }
+          } else {
+            const baseUnit = patch.unit ?? findTypicalPackage(name, category)?.baseUnit
+            if (!baseUnit) {
+              throw new Error(
+                `Cannot switch ${row.name} to quantity tracking without a unit; pass the unit one package is measured in (for example g or ml)`,
+              )
+            }
+            const newQty = round6(row.qty * (packageContains ?? 1))
+            set.trackingMode = 'quantity'
+            set.qty = newQty
+            set.unit = baseUnit
+            if (patch.par === undefined) set.par = 0
+            adjustment = {
+              delta: round6(newQty - row.qty),
+              unit: baseUnit,
+              note: `switched to quantity tracking (was ${oldDesc})`,
+            }
+          }
+        }
+
+        const [updated] = await tx
+          .update(pantryItems)
+          .set(set)
+          .where(eq(pantryItems.id, id))
+          .returning()
+        if (adjustment) {
+          await tx.insert(pantryAdjustments).values({
+            pantryItemId: id,
+            delta: adjustment.delta,
+            unit: adjustment.unit,
+            reason: 'correction',
+            source,
+            note: adjustment.note,
+            clientId,
+          })
+        }
+        return toPantryItem(updated!)
+      })
     },
 
     /** Archive hides the item from list; the ledger is kept. */

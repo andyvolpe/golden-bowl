@@ -165,6 +165,9 @@ const LEVEL_FALLBACK: Partial<Record<PantryCategory, { unit: string; contains: n
   condiment: { unit: 'bottle', contains: 500 },
 }
 
+/** Gram-based condiments (honey, jelly, peanut butter) come in jars, not bottles. */
+const GRAM_CONDIMENT_FALLBACK = { unit: 'jar', contains: 500 }
+
 /** qty/par ratio to a level value: 0 out, at or below par low, up to 2x par half, above full. */
 function levelValue(qty: number, par: number): number {
   if (qty <= 0) return 0
@@ -182,7 +185,9 @@ function buildPantryItem(row: RawRow): Omit<PantryItem, 'updatedAt'> {
   let out: Omit<PantryItem, 'updatedAt'>
   if (isLevel) {
     const looked = SKIP_LOOKUP.has(row.id) ? null : lookupPackage(d.name, category, d.unit)
-    const pkg = looked ?? LEVEL_FALLBACK[category]!
+    const fallback =
+      category === 'condiment' && d.unit === 'g' ? GRAM_CONDIMENT_FALLBACK : LEVEL_FALLBACK[category]!
+    const pkg = looked ?? fallback
     out = {
       ...base,
       trackingMode: 'level',

@@ -54,6 +54,26 @@ describe('pantry.add', () => {
   })
 })
 
+describe('pantry.add level items', () => {
+  it('keeps a provided packageContains and stays in packages', async () => {
+    const { item } = await ctx.services.pantry.add({
+      id: 'paprika', name: 'Paprika', category: 'spice', unit: 'jar', trackingMode: 'level',
+      packageUnit: 'jar', packageContains: 50, level: 'full', clientId: cid(), source: 'ui',
+      qty: 0, par: 0, location: 'pantry', tags: [], archivedAt: null,
+    })
+    expect(item).toMatchObject({ qty: 1, par: 0.25, packageUnit: 'jar', packageContains: 50 })
+  })
+
+  it('defaults packageContains to 1 when none is known', async () => {
+    const { item } = await ctx.services.pantry.add({
+      id: 'odd', name: 'Odd thing', category: 'other', unit: 'jar', trackingMode: 'level',
+      level: 'half', clientId: cid(), source: 'ui',
+      qty: 0, par: 0, location: 'pantry', tags: [], packageUnit: null, packageContains: null, archivedAt: null,
+    })
+    expect(item).toMatchObject({ qty: 0.5, packageContains: 1 })
+  })
+})
+
 describe('pantry.adjust', () => {
   it('writes the item and the ledger row together', async () => {
     const r = await ctx.services.pantry.adjust({
@@ -137,6 +157,57 @@ describe('pantry.adjust', () => {
     expect(await ctx.db.select().from(shoppingList)).toHaveLength(1)
     await ctx.services.pantry.adjust({ pantryItemId: 'paprika', clientId: cid(), reason: 'restocked', source: 'ui', level: 'half' })
     expect(await ctx.db.select().from(shoppingList)).toHaveLength(0)
+  })
+})
+
+describe('pantry.update', () => {
+  const meta = () => ({ clientId: cid(), source: 'ui' as const })
+
+  it('changes par without writing an adjustment', async () => {
+    const item = await ctx.services.pantry.update('flour', { par: 500 }, meta())
+    expect(item.par).toBe(500)
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
+  })
+
+  it('persists a name change', async () => {
+    await ctx.services.pantry.update('flour', { name: 'Bread flour' }, meta())
+    expect((await ctx.services.pantry.get('flour'))?.name).toBe('Bread flour')
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
+  })
+
+  it('carries quantity to a level with one correction and par 0.25', async () => {
+    const item = await ctx.services.pantry.update('flour', { trackingMode: 'level' }, meta())
+    // 1000 g of a 2270 g bag is 0.44 packages, nearest level is half.
+    expect(item).toMatchObject({ trackingMode: 'level', qty: 0.5, unit: 'bag', par: 0.25 })
+    const hist = await ctx.services.pantry.history('flour')
+    expect(hist).toHaveLength(2)
+    expect(hist[0]).toMatchObject({ reason: 'correction', delta: -999.5, unit: 'bag', source: 'ui' })
+    expect(hist[0]!.note).toContain('switched to level tracking')
+    expect(hist[0]!.note).toContain('1000')
+  })
+
+  it('carries a level back to quantity using the package contents', async () => {
+    await ctx.services.pantry.update('flour', { trackingMode: 'level' }, meta())
+    const item = await ctx.services.pantry.update('flour', { trackingMode: 'quantity', unit: 'g' }, meta())
+    expect(item).toMatchObject({ trackingMode: 'quantity', qty: 1135, unit: 'g', par: 0 })
+    const hist = await ctx.services.pantry.history('flour')
+    expect(hist[0]!.note).toContain('switched to quantity tracking')
+  })
+
+  it('refuses level to quantity when no base unit is known', async () => {
+    await ctx.services.pantry.add({
+      id: 'mystery', name: 'Mystery sauce', category: 'other', unit: 'bottle', trackingMode: 'level',
+      packageUnit: 'bottle', level: 'full', clientId: cid(), source: 'ui',
+      qty: 0, par: 0, location: 'pantry', tags: [], packageContains: null, archivedAt: null,
+    })
+    await expect(
+      ctx.services.pantry.update('mystery', { trackingMode: 'quantity' }, meta()),
+    ).rejects.toThrow(/unit/)
+  })
+
+  it('refuses an archived item', async () => {
+    await ctx.services.pantry.archive('flour')
+    await expect(ctx.services.pantry.update('flour', { par: 1 }, meta())).rejects.toThrow(/archived/)
   })
 })
 
