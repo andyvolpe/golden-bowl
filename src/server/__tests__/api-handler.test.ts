@@ -1,0 +1,87 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createHandler } from '../../../netlify/functions/api'
+import { cid, flour, makeTestServices } from './helpers'
+
+const env = { APP_PASSPHRASE: 'open sesame', SESSION_SECRET: 'test-secret' }
+let ctx: Awaited<ReturnType<typeof makeTestServices>>
+let handle: ReturnType<typeof createHandler>
+let cookie = ''
+
+const call = (method: string, path: string, body?: unknown, signedIn = true) =>
+  handle(
+    new Request(`https://example.test/api/${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(signedIn && cookie ? { cookie } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  )
+
+beforeAll(async () => {
+  ctx = await makeTestServices()
+  handle = createHandler({ services: ctx.services, env, failDelayMs: 0 })
+})
+afterAll(() => ctx.close())
+
+describe('rest api', () => {
+  it('rejects a wrong passphrase and requires the cookie', async () => {
+    const bad = await call('POST', 'session', { passphrase: 'nope' }, false)
+    expect(bad.status).toBe(401)
+    expect((await call('GET', 'pantry', undefined, false)).status).toBe(401)
+    expect((await call('GET', 'session', undefined, false)).status).toBe(401)
+  })
+
+  it('signs in and sets the cookie', async () => {
+    const res = await call('POST', 'session', { passphrase: env.APP_PASSPHRASE }, false)
+    expect(res.status).toBe(200)
+    const set = res.headers.get('set-cookie')!
+    expect(set).toContain('gb_session=')
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    cookie = set.split(';')[0]!
+    expect((await call('GET', 'session')).status).toBe(200)
+  })
+
+  it('adds, adjusts, and shows two ledger rows; repeated client id is a duplicate', async () => {
+    const add = await call('POST', 'pantry', { ...flour, clientId: cid() })
+    expect(add.status).toBe(201)
+    const clientId = cid()
+    const body = { clientId, reason: 'used', delta: -100 }
+    const first = await (await call('POST', 'pantry/flour/adjust', { ...body, source: 'mcp' })).json()
+    expect(first.duplicate).toBe(false)
+    expect(first.adjustment.source).toBe('ui')
+    const again = await (await call('POST', 'pantry/flour/adjust', body)).json()
+    expect(again.duplicate).toBe(true)
+    const history = await (await call('GET', 'pantry/flour/history')).json()
+    expect(history).toHaveLength(2)
+    expect((await call('PATCH', 'pantry/flour', { par: 5 })).status).toBe(501)
+    expect((await call('GET', 'nothing/here')).status).toBe(404)
+  })
+
+  it('warns when a baking recipe uses cups', async () => {
+    const recipe = {
+      id: 'cake',
+      title: 'Cake',
+      subtitle: null,
+      category: 'baking',
+      servings: 8,
+      timeActive: null,
+      timeTotal: null,
+      timeLabel: null,
+      provenance: null,
+      source: null,
+      notes: null,
+      ingredients: [
+        { position: 0, name: 'Flour', amount: 2, unit: 'cup', pantryItemId: 'flour' },
+      ],
+      steps: [{ position: 0, title: 'Mix', body: 'Mix it.', timerSeconds: null }],
+    }
+    const res = await call('PUT', 'recipes/cake', recipe)
+    expect(res.status).toBe(200)
+    const out = await res.json()
+    expect(out.warnings.length).toBeGreaterThan(0)
+    expect((await call('GET', 'recipes/cake/plan?servings=8')).status).toBe(200)
+    expect((await call('PUT', 'recipes/other', recipe)).status).toBe(400)
+  })
+})

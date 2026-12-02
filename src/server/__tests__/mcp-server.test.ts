@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { createMcpServer } from '../../../netlify/functions/mcp-server'
+import { createHandler } from '../../../netlify/functions/mcp'
+import { makeTestServices } from './helpers'
+
+type Ctx = Awaited<ReturnType<typeof makeTestServices>>
+let ctx: Ctx
+let client: Client
+
+beforeEach(async () => {
+  ctx = await makeTestServices()
+  const server = createMcpServer(ctx.services)
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  client = new Client({ name: 'test', version: '1.0.0' })
+  await Promise.all([server.connect(a), client.connect(b)])
+})
+afterEach(async () => {
+  await client.close()
+  await ctx.close()
+})
+
+const call = async (name: string, args: Record<string, unknown> = {}) => {
+  const res = await client.callTool({ name, arguments: args })
+  const text = (res.content as { text: string }[])[0]!.text
+  return { isError: res.isError, text, json: res.isError ? null : JSON.parse(text) }
+}
+
+const bakingRecipe = {
+  id: 'cookies',
+  title: 'Cookies',
+  subtitle: null,
+  category: 'baking',
+  servings: 12,
+  timeActive: null,
+  timeTotal: null,
+  timeLabel: null,
+  provenance: null,
+  source: null,
+  tags: [],
+  notes: null,
+  origin: 'claude',
+  ingredients: [
+    { position: 0, name: 'Flour', amount: 2, unit: 'cup', note: '', optional: false, group: '', pantryItemId: 'flour' },
+  ],
+  steps: [{ position: 0, title: 'Mix', body: 'Mix it.', timerSeconds: null, ingredientPositions: [0] }],
+}
+
+describe('mcp server', () => {
+  it('lists all 13 tools', async () => {
+    const { tools } = await client.listTools()
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      [
+        'pantry_list', 'pantry_history', 'recipe_list', 'recipe_get', 'recipe_gaps',
+        'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive',
+        'recipe_save', 'shopping_list_add', 'shopping_list_clear',
+      ].sort(),
+    )
+  })
+
+  it('adds a level item and lists its level', async () => {
+    const add = await call('pantry_add', { name: 'Paprika', category: 'spice', level: 'half' })
+    expect(add.isError).toBeFalsy()
+    const list = await call('pantry_list', { query: 'paprika' })
+    expect(list.json[0]).toMatchObject({ trackingMode: 'level', level: 'half' })
+  })
+
+  it('adjusts by delta and records source mcp', async () => {
+    await call('pantry_add', { name: 'Rice', category: 'pantry', unit: 'g', qty: 1000, par: 200 })
+    const adj = await call('pantry_adjust', { item: 'rice', delta: -250, reason: 'used' })
+    expect(adj.json.item.qty).toBe(750)
+    const hist = await call('pantry_history', { item: 'rice' })
+    expect(hist.json[0]).toMatchObject({ delta: -250, source: 'mcp', reason: 'used' })
+  })
+
+  it('returns errors as isError results', async () => {
+    const r = await call('pantry_adjust', { item: 'nope', delta: 1, reason: 'used' })
+    expect(r.isError).toBe(true)
+  })
+
+  it('saves a baking recipe with a warning and url, then reports gaps', async () => {
+    await call('pantry_add', { name: 'Flour', category: 'baking', unit: 'g', qty: 100, par: 50 })
+    const saved = await call('recipe_save', { recipe: bakingRecipe })
+    expect(saved.isError).toBeFalsy()
+    expect(saved.json.url).toMatch(/\/recipes\/cookies$/)
+    expect(saved.json.warnings.length).toBeGreaterThan(0)
+    const gaps = await call('recipe_gaps', { id: 'cookies' })
+    expect(gaps.json.servings).toBe(12)
+    expect(Array.isArray(gaps.json.gaps)).toBe(true)
+    expect(gaps.json.gaps.length).toBeGreaterThan(0)
+  })
+
+  it('reads the pantry snapshot and recipe resource', async () => {
+    await call('pantry_add', { name: 'Rice', category: 'pantry', unit: 'g', qty: 1000, par: 200 })
+    const res = await client.readResource({ uri: 'pantry://current' })
+    expect((res.contents[0] as { text: string }).text).toContain('Rice')
+    await call('pantry_add', { name: 'Flour', category: 'baking', unit: 'g', qty: 100, par: 50 })
+    const saved = await call('recipe_save', { recipe: bakingRecipe })
+    expect(saved.isError).toBeFalsy()
+    const md = await client.readResource({ uri: 'recipe://cookies' })
+    expect(md.contents[0]!.mimeType).toBe('text/markdown')
+  })
+
+  it('serves the cook_tonight prompt', async () => {
+    const p = await client.getPrompt({ name: 'cook_tonight' })
+    expect(p.messages.length).toBe(1)
+    expect((p.messages[0]!.content as { text: string }).text).toContain('recipe_gaps')
+  })
+})
+
+describe('mcp handler auth', () => {
+  it('rejects a missing or wrong bearer and a GET', async () => {
+    const handler = createHandler({ services: ctx.services, token: 'secret' })
+    const none = await handler(new Request('http://x/mcp', { method: 'POST', body: '{}' }))
+    expect(none.status).toBe(401)
+    expect(none.headers.get('www-authenticate')).toBe('Bearer')
+    const bad = await handler(new Request('http://x/mcp', { method: 'POST', headers: { authorization: 'Bearer nope' }, body: '{}' }))
+    expect(bad.status).toBe(401)
+    const get = await handler(new Request('http://x/mcp', { headers: { authorization: 'Bearer secret' } }))
+    expect(get.status).toBe(405)
+  })
+
+  it('answers a JSON tools/list over HTTP', async () => {
+    const handler = createHandler({ services: ctx.services, token: 'secret' })
+    const res = await handler(
+      new Request('http://x/mcp', {
+        method: 'POST',
+        headers: { authorization: 'Bearer secret', 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      }),
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain('application/json')
+    expect((await res.json()).result.tools).toHaveLength(13)
+  })
+})

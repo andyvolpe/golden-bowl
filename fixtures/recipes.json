@@ -1,0 +1,912 @@
+[
+  {
+    "id": "bacon-and-scrambled-eggs",
+    "title": "Bacon and Scrambled Eggs",
+    "subtitle": "Cold pan for the bacon, low heat for the eggs. Two moves, and almost nothing else.",
+    "category": "breakfast",
+    "servings": 2,
+    "timeActive": "20 min",
+    "timeTotal": "20 min",
+    "timeLabel": "20 min",
+    "provenance": "Standard technique, not a recipe so much as the two temperature decisions that separate good from rubbery. The cold pan start is the classic restaurant method for flat, evenly rendered bacon.",
+    "source": null,
+    "tags": [
+      "fast",
+      "technique",
+      "weekend"
+    ],
+    "notes": "Salt and pepper is the whole seasoning. Eggs are delicate and most spices just muddy them: garlic powder, paprika and dried herbs all taste dusty here. Put flavor on top instead of inside.\n\nFor big fluffy diner curds rather than custardy ones, go medium heat and fold every 10 seconds or so. Faster, bigger pieces, less silky.\n\nToast something sturdy, sourdough or a thick English muffin, and sop up what is left in the pan.",
+    "origin": "imported",
+    "ingredients": [
+      {
+        "position": 0,
+        "name": "bacon",
+        "amount": 170,
+        "unit": "g",
+        "note": "about 6 slices",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "bacon"
+      },
+      {
+        "position": 1,
+        "name": "large eggs",
+        "amount": 6,
+        "unit": "",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "eggs"
+      },
+      {
+        "position": 2,
+        "name": "sour cream or creme fraiche",
+        "amount": 15,
+        "unit": "ml",
+        "note": "the one thing worth putting in the raw eggs",
+        "optional": true,
+        "group": "",
+        "pantryItemId": "sour-cream"
+      },
+      {
+        "position": 3,
+        "name": "unsalted butter",
+        "amount": 14,
+        "unit": "g",
+        "note": "if you are not using bacon fat",
+        "optional": true,
+        "group": "",
+        "pantryItemId": "butter-unsalted"
+      },
+      {
+        "position": 4,
+        "name": "kosher salt",
+        "amount": null,
+        "unit": "",
+        "note": "after the eggs set, not before",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      },
+      {
+        "position": 5,
+        "name": "black pepper",
+        "amount": null,
+        "unit": "",
+        "note": "after cooking",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      },
+      {
+        "position": 6,
+        "name": "sharp cheddar or gruyere, grated",
+        "amount": 30,
+        "unit": "g",
+        "note": "optional, folded in at the end",
+        "optional": true,
+        "group": "",
+        "pantryItemId": "sharp-cheddar"
+      },
+      {
+        "position": 7,
+        "name": "chives or scallion greens, sliced",
+        "amount": null,
+        "unit": "",
+        "note": "raw, on top",
+        "optional": true,
+        "group": "",
+        "pantryItemId": null
+      }
+    ],
+    "steps": [
+      {
+        "position": 0,
+        "title": "Bacon into a cold pan",
+        "body": "Lay the strips in a cold, dry skillet, cast iron if you have it, and only then set the heat to medium low. The slow render pulls the fat out before the meat seizes, so it cooks flat and crisps evenly instead of buckling.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          0
+        ]
+      },
+      {
+        "position": 1,
+        "title": "Render and pull it",
+        "body": "Flip once around the 6 minute mark. Pull at 10 to 12 minutes, when the fat looks glassy and the edges are just past golden. Drain on a rack rather than paper towels so the bottoms stay crisp.",
+        "timerSeconds": 720,
+        "ingredientPositions": [
+          0
+        ]
+      },
+      {
+        "position": 2,
+        "title": "Set up the pan for the eggs",
+        "body": "Pour off most of the fat, leaving about a tablespoon. Drop the heat to low and let the pan cool for a full minute before the eggs go in, or the whites blister on contact.",
+        "timerSeconds": 60,
+        "ingredientPositions": [
+          3
+        ]
+      },
+      {
+        "position": 3,
+        "title": "Beat the eggs",
+        "body": "Beat them hard, with the spoon of sour cream if you are using it. Nothing else goes in. Salting raw eggs breaks them down and gives you a weepy pan.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          1,
+          2
+        ]
+      },
+      {
+        "position": 4,
+        "title": "Low and slow, constant motion",
+        "body": "Pour in, wait five seconds, then start stirring with a rubber spatula, pushing from the edges into the middle. Keep it moving the entire time. They will look wet and wrong for a while, then come together suddenly in soft curds.",
+        "timerSeconds": 240,
+        "ingredientPositions": []
+      },
+      {
+        "position": 5,
+        "title": "Pull them early",
+        "body": "Take the pan off the heat while they still look about 20 percent too loose. Carryover heat finishes them on the plate. If you are adding cheese, fold it in during the last 20 seconds.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          6
+        ]
+      },
+      {
+        "position": 6,
+        "title": "Season at the end",
+        "body": "Salt once they have set. Black pepper after cooking too, since it turns bitter in hot fat. Chives, hot sauce or chili crisp go on the plate, not in the pan.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          4,
+          5,
+          7
+        ]
+      }
+    ]
+  },
+  {
+    "id": "brown-butter-rice-krispie-treats",
+    "title": "Brown Butter Rice Krispie Treats",
+    "subtitle": "Extra butter, browned. Extra marshmallow. Whole marshmallows folded in at the end for molten pockets. Thick, chewy, salty sweet.",
+    "category": "dessert",
+    "servings": 12,
+    "timeActive": "25 min",
+    "timeTotal": "1 hr 25 min",
+    "timeLabel": "1 hr 25 min, 25 min hands on",
+    "provenance": "Built off the standard box ratio and pushed about 50 percent richer, in the direction Smitten Kitchen and Serious Eats both take it. The browned butter and the two stage marshmallow fold are the two moves that separate this from the back of the box.",
+    "source": null,
+    "tags": [
+      "baking",
+      "kids",
+      "fast",
+      "make ahead"
+    ],
+    "notes": "Scaling to a 24 oz bag of jumbo marshmallows in an 8x12 pan: 198 g butter, 510 g marshmallows melted plus 170 g reserved, and 325 g of cereal, which is about 89 percent of a standard box. That lands at roughly 2.1 oz of marshmallow and 1.2 tbsp of butter per cup of cereal and sits 1.3 to 1.5 inches deep in a 2 inch pan.\n\nBrown the butter and melt the marshmallow in a wide, heavy, light colored pan, then transfer to a bigger pot only if you need the room to fold. Thin walled pasta pots scorch and hide the butter color.\n\nVariations: swap 50 g of the cereal for crushed pretzels or Cap'n Crunch. Add 115 g of chopped dark chocolate with the reserved marshmallows. Or brown the butter with a split vanilla bean instead of the extract.\n\nStorage: airtight at room temperature. Best in the first 24 hours, fine for two days, stiff after that. Do not refrigerate.",
+    "origin": "imported",
+    "ingredients": [
+      {
+        "position": 0,
+        "name": "unsalted butter",
+        "amount": 170,
+        "unit": "g",
+        "note": "12 tbsp",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "butter-unsalted"
+      },
+      {
+        "position": 1,
+        "name": "nonfat dry milk powder",
+        "amount": 18,
+        "unit": "g",
+        "note": "big flavor boost, skip it if you have none",
+        "optional": true,
+        "group": "",
+        "pantryItemId": "dry-milk-powder"
+      },
+      {
+        "position": 2,
+        "name": "mini marshmallows, for melting",
+        "amount": 340,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "marshmallow-mini"
+      },
+      {
+        "position": 3,
+        "name": "mini marshmallows, reserved for folding in",
+        "amount": 113,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "marshmallow-mini"
+      },
+      {
+        "position": 4,
+        "name": "vanilla extract",
+        "amount": 10,
+        "unit": "ml",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "vanilla"
+      },
+      {
+        "position": 5,
+        "name": "Diamond Crystal kosher salt",
+        "amount": 2,
+        "unit": "g",
+        "note": "about 3/4 tsp",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      },
+      {
+        "position": 6,
+        "name": "crisp rice cereal",
+        "amount": 185,
+        "unit": "g",
+        "note": "about 7 cups",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "crisp-rice"
+      },
+      {
+        "position": 7,
+        "name": "flaky sea salt, for the top",
+        "amount": null,
+        "unit": "",
+        "note": "a pinch",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      }
+    ],
+    "steps": [
+      {
+        "position": 0,
+        "title": "Prep the pan and weigh the cereal",
+        "body": "Line an 8x8 or 9x9 pan with parchment, leaving overhang on two sides, and butter the parchment. Weigh the cereal into a large bowl now so it is ready. Once the marshmallow is melted you have no time to go looking for things.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          0,
+          6
+        ]
+      },
+      {
+        "position": 1,
+        "title": "Brown the butter",
+        "body": "Melt the butter in a wide, heavy bottomed, light colored pan over medium heat. Keep swirling. It foams, then quiets, then the milk solids on the bottom turn deep golden and smell nutty. Pull it off the heat right there. A dark or thin walled pot makes it impossible to judge the color and will take you past it.",
+        "timerSeconds": 420,
+        "ingredientPositions": [
+          0
+        ]
+      },
+      {
+        "position": 2,
+        "title": "Toast in the milk powder",
+        "body": "Off the heat, whisk in the dry milk powder. It sizzles and toasts in the residual heat and gives you a malty, almost caramel depth. Thirty seconds is enough.",
+        "timerSeconds": 60,
+        "ingredientPositions": [
+          1
+        ]
+      },
+      {
+        "position": 3,
+        "title": "Melt the marshmallows low and slow",
+        "body": "Back on low heat, add the 340 g of marshmallows. Stir constantly until just barely melted and still a little lumpy. Low heat is the whole secret. Overcooked marshmallow is what makes hard, tooth breaking treats.",
+        "timerSeconds": 240,
+        "ingredientPositions": [
+          2
+        ]
+      },
+      {
+        "position": 4,
+        "title": "Season it",
+        "body": "Kill the heat. Stir in the vanilla and the kosher salt. Taste it. The salt is doing the heavy lifting against all that sugar, and underseasoning here is the other common mistake.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          4,
+          5
+        ]
+      },
+      {
+        "position": 5,
+        "title": "Fold in the cereal",
+        "body": "Scrape the marshmallow over the cereal and fold with a buttered spatula until just coated. Stop while you can still see distinct grains. Overworking crushes the cereal and you lose the crunch.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          6
+        ]
+      },
+      {
+        "position": 6,
+        "title": "Fold in the reserved marshmallows",
+        "body": "Add the reserved 113 g of marshmallows and fold two or three times only. You want them intact, so they stay as molten pockets rather than melting into the mass.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          3
+        ]
+      },
+      {
+        "position": 7,
+        "title": "Press gently and finish",
+        "body": "Tip into the pan and press just enough to level it, using buttered hands or the parchment. Pressing hard is how you get a dense brick. Scatter flaky salt over the top.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          7
+        ]
+      },
+      {
+        "position": 8,
+        "title": "Cool, then cut",
+        "body": "Leave it an hour at room temperature. Lift it out by the parchment and cut with a long sharp knife, wiped between cuts.",
+        "timerSeconds": 3600,
+        "ingredientPositions": []
+      }
+    ]
+  },
+  {
+    "id": "chicken-paprikash",
+    "title": "Chicken Paprikash",
+    "subtitle": "Bone-in chicken braised in a mountain of onions and sweet Hungarian paprika, finished with tempered sour cream over browned spatzle.",
+    "category": "dinner",
+    "servings": 10,
+    "timeActive": "45 min",
+    "timeTotal": "3 hr 45 min",
+    "timeLabel": "3 hr 45 min, 45 min hands on",
+    "provenance": "Hungarian csirkepaprikas, cross checked against Taste Hungary, George Lang's Cuisine of Hungary and Mindmegette. There is no browning step on purpose: traditional paprikash cooks the chicken in the onions and its own juices, which also saves twenty minutes of batch searing at this volume. Salt, pot size and the sour cream temper were all verified against a real cook for ten.",
+    "source": null,
+    "tags": [
+      "hungarian",
+      "braise",
+      "crowd",
+      "make ahead"
+    ],
+    "notes": "Salt is the thing people get wrong here. Four tablespoons of Diamond Crystal across 7 lb of chicken and a kilo of onions reads like a lot and is not. If you are using Morton, drop to 2.5 tbsp, since it is nearly twice as dense by volume. Use low sodium stock or you lose control of it.\n\nParmigiano has no place in this. Paprika is the whole dish, so buy fresh Hungarian sweet paprika. Generic supermarket paprika that has been open for two years tastes like red dust and no amount of technique recovers it.\n\nFull fat sour cream, at room temperature, no exceptions. Low fat curdles. If you are nervous, swap 60 ml of the sour cream for heavy cream as insurance.\n\nMake ahead: braise through the oven stage a day early and refrigerate in the pot. Reheat gently and add the tempered sour cream right before serving.\n\nLeftovers: store the spatzle separately from the sauce or it turns to paste. Debone the chicken, use shallow containers, 3 to 4 days in the fridge. Do not freeze it, the sour cream breaks.\n\nSide: cucumber salad with vinegar and a little sugar cuts the richness.",
+    "origin": "imported",
+    "ingredients": [
+      {
+        "position": 0,
+        "name": "lard, or neutral oil",
+        "amount": 55,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "lard"
+      },
+      {
+        "position": 1,
+        "name": "bone-in, skin-on chicken thighs and drumsticks",
+        "amount": 3175,
+        "unit": "g",
+        "note": "about 7 lb",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "chicken-thigh"
+      },
+      {
+        "position": 2,
+        "name": "yellow onions, finely chopped",
+        "amount": 1100,
+        "unit": "g",
+        "note": "about 4 large",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "yellow-onion"
+      },
+      {
+        "position": 3,
+        "name": "garlic, minced",
+        "amount": 6,
+        "unit": "clove",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "garlic"
+      },
+      {
+        "position": 4,
+        "name": "sweet Hungarian paprika",
+        "amount": 42,
+        "unit": "g",
+        "note": "Szeged or Pride of Szeged, opened this year",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "paprika-sweet"
+      },
+      {
+        "position": 5,
+        "name": "tomatoes, chopped",
+        "amount": 2,
+        "unit": "",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "tomato"
+      },
+      {
+        "position": 6,
+        "name": "caraway seed",
+        "amount": 2,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "caraway"
+      },
+      {
+        "position": 7,
+        "name": "bay leaves",
+        "amount": 2,
+        "unit": "",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "bay-leaf"
+      },
+      {
+        "position": 8,
+        "name": "Hungarian wax peppers, cored and sliced into rings",
+        "amount": 3,
+        "unit": "",
+        "note": "or 1 green bell pepper",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "hungarian-wax-pepper"
+      },
+      {
+        "position": 9,
+        "name": "Diamond Crystal kosher salt",
+        "amount": 4,
+        "unit": "tbsp",
+        "note": "2.5 tbsp if using Morton",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      },
+      {
+        "position": 10,
+        "name": "low sodium chicken stock",
+        "amount": 360,
+        "unit": "ml",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "chicken-stock"
+      },
+      {
+        "position": 11,
+        "name": "full fat sour cream, at room temperature",
+        "amount": 480,
+        "unit": "ml",
+        "note": "",
+        "optional": false,
+        "group": "To finish",
+        "pantryItemId": "sour-cream"
+      },
+      {
+        "position": 12,
+        "name": "all purpose flour",
+        "amount": 24,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "To finish",
+        "pantryItemId": "ap-flour"
+      },
+      {
+        "position": 13,
+        "name": "store bought spatzle",
+        "amount": 998,
+        "unit": "g",
+        "note": "two 17.6 oz bags of Bechtle",
+        "optional": false,
+        "group": "To finish",
+        "pantryItemId": "spatzle"
+      },
+      {
+        "position": 14,
+        "name": "unsalted butter, for browning the spatzle",
+        "amount": 71,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "To finish",
+        "pantryItemId": "butter-unsalted"
+      },
+      {
+        "position": 15,
+        "name": "black pepper, freshly cracked",
+        "amount": null,
+        "unit": "",
+        "note": "to taste",
+        "optional": false,
+        "group": "To finish",
+        "pantryItemId": null
+      }
+    ],
+    "steps": [
+      {
+        "position": 0,
+        "title": "Prep everything and heat the oven",
+        "body": "Oven to 325F. Chop the onions fine, slice the wax peppers into rings, chop the tomatoes. Pat the chicken dry and season it all over with about half the salt. You need a 7 quart or larger oven safe Dutch oven with a lid that closes: the chicken, base and stock come to roughly 5.7 quarts, so a 6 quart will not take it.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          1,
+          2,
+          5,
+          8,
+          9
+        ]
+      },
+      {
+        "position": 1,
+        "title": "Sweat the onions down",
+        "body": "Melt the lard over medium heat and add the onions with a teaspoon of the salt. Cook 25 minutes, stirring now and then, until they are completely soft, slumped and barely golden. Add the garlic for the last two minutes only. You are not browning them, you are melting them.",
+        "timerSeconds": 1500,
+        "ingredientPositions": [
+          0,
+          2,
+          3,
+          9
+        ]
+      },
+      {
+        "position": 2,
+        "title": "Bloom the paprika off the heat",
+        "body": "Pull the pot off the burner and wait 30 seconds. Paprika scorches and turns bitter above about 300F, which is why the pot comes off. Stir the paprika in, then the tomatoes, caraway and bay. Back on low for 8 minutes, until the fat separates and goes deep red at the edges of the pot.",
+        "timerSeconds": 480,
+        "ingredientPositions": [
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "position": 3,
+        "title": "Chicken in, straight into the oven",
+        "body": "Nestle the chicken in, season with the remaining salt, and pour the stock over. The liquid will not cover the meat and should not. Lid on, into the 325F oven. Start checking at 60 minutes. Dark meat is not done at 145F: you want 175 to 185F at the bone, where the connective tissue has actually given up. Expect 60 to 75 minutes.",
+        "timerSeconds": 3900,
+        "ingredientPositions": [
+          1,
+          9,
+          10
+        ]
+      },
+      {
+        "position": 4,
+        "title": "Rest it off the heat",
+        "body": "Pull the pot, lid on, and walk away for 30 minutes. This is the window to set the table and pull the kids' portions off the bones. It is short of an overnight rest but it is not nothing, and the sauce settles.",
+        "timerSeconds": 1800,
+        "ingredientPositions": []
+      },
+      {
+        "position": 5,
+        "title": "Chicken out, reduce the sauce",
+        "body": "Lift the chicken onto a tray and hold it in the oven at 200F so it stays hot. You will have roughly 2.3 liters of liquid left. Reduce it uncovered on low for 30 minutes with two thirds of the pepper rings in. Taste for salt here and fix it now, before the dairy goes in and mutes everything.",
+        "timerSeconds": 1800,
+        "ingredientPositions": [
+          8
+        ]
+      },
+      {
+        "position": 6,
+        "title": "Boil the spatzle",
+        "body": "Salted water at a full boil, spatzle in, 12 minutes or per the bag. Drain it well and let it steam dry for a minute. Wet spatzle will not brown.",
+        "timerSeconds": 720,
+        "ingredientPositions": [
+          13
+        ]
+      },
+      {
+        "position": 7,
+        "title": "Brown the spatzle in butter",
+        "body": "Melt the butter in a wide skillet over medium high and brown the spatzle in two batches, about 3 minutes a side. Crowding one batch steams it instead. Keep the first batch warm while the second goes.",
+        "timerSeconds": 420,
+        "ingredientPositions": [
+          14
+        ]
+      },
+      {
+        "position": 8,
+        "title": "Temper the sour cream",
+        "body": "Whisk the flour into the room temperature sour cream until smooth. Then whisk in about 2 cups of hot liquid from the pot, one ladle at a time. This is the habaras, and rushing it curdles the whole thing. Stir the mixture back into the pot and drop to barely a simmer. It must not boil from here on.",
+        "timerSeconds": 300,
+        "ingredientPositions": [
+          11,
+          12
+        ]
+      },
+      {
+        "position": 9,
+        "title": "Plate it",
+        "body": "Chicken back in to coat, or plated over the browned spatzle with sauce spooned over. Raw pepper rings on top for bite and color. Extra sour cream on the table.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          8,
+          15
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ragu-alla-bolognese",
+    "title": "Ragu alla Bolognese",
+    "subtitle": "A meat sauce barely kissed by tomato, built on fat, time and patience. Milk before wine, and never spaghetti.",
+    "category": "dinner",
+    "servings": 6,
+    "timeActive": "50 min",
+    "timeTotal": "4 hr 30 min",
+    "timeLabel": "4 hr 30 min, 50 min hands on",
+    "provenance": "Follows the recipe registered with the Accademia Italiana della Cucina in 1982 and deposited with the Bologna Chamber of Commerce, traced through Marcella Hazan's Essentials of Classic Italian Cooking (1992) and Lynne Rossetto Kasper's The Splendid Table (1992). Worth reading the 1982 document directly if you want to see how little tomato it actually calls for.",
+    "source": null,
+    "tags": [
+      "italian",
+      "emilia-romagna",
+      "ragu",
+      "sunday"
+    ],
+    "notes": "This improves overnight and keeps 4 days in the fridge. It freezes well for 3 months, before the final milk goes in.\n\nGrind matters. Ask the butcher for a coarse grind of chuck, or grind it yourself. Fine supermarket grind goes pasty over four hours.\n\nIf you cannot get good pancetta, do not substitute smoked bacon, which drags the whole sauce somewhere else. Use a little more butter and accept a slightly leaner result.\n\nThe serving ratio is roughly 100 g of sauce to 80 g of dry pasta. Americans tend to double the sauce and lose the dish.",
+    "origin": "imported",
+    "ingredients": [
+      {
+        "position": 0,
+        "name": "unsalted butter",
+        "amount": 30,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "butter-unsalted"
+      },
+      {
+        "position": 1,
+        "name": "pancetta, finely diced",
+        "amount": 150,
+        "unit": "g",
+        "note": "not smoked",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "pancetta"
+      },
+      {
+        "position": 2,
+        "name": "yellow onion, finely minced",
+        "amount": 150,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "yellow-onion"
+      },
+      {
+        "position": 3,
+        "name": "carrot, finely minced",
+        "amount": 80,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "carrot"
+      },
+      {
+        "position": 4,
+        "name": "celery, finely minced",
+        "amount": 100,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "celery"
+      },
+      {
+        "position": 5,
+        "name": "coarse ground beef chuck",
+        "amount": 400,
+        "unit": "g",
+        "note": "80/20 minimum, never lean",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "ground-beef"
+      },
+      {
+        "position": 6,
+        "name": "ground pork, shoulder or belly",
+        "amount": 200,
+        "unit": "g",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "ground-pork"
+      },
+      {
+        "position": 7,
+        "name": "whole milk",
+        "amount": 120,
+        "unit": "ml",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "whole-milk"
+      },
+      {
+        "position": 8,
+        "name": "dry white wine",
+        "amount": 180,
+        "unit": "ml",
+        "note": "white, not red",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "white-wine"
+      },
+      {
+        "position": 9,
+        "name": "double concentrate tomato paste",
+        "amount": 32,
+        "unit": "g",
+        "note": "about 2 tbsp, and that is all the tomato there is",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "tomato-paste"
+      },
+      {
+        "position": 10,
+        "name": "beef stock, good quality",
+        "amount": 500,
+        "unit": "ml",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": "beef-stock"
+      },
+      {
+        "position": 11,
+        "name": "kosher salt",
+        "amount": 1.5,
+        "unit": "tsp",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      },
+      {
+        "position": 12,
+        "name": "black pepper, freshly cracked",
+        "amount": 0.5,
+        "unit": "tsp",
+        "note": "",
+        "optional": false,
+        "group": "",
+        "pantryItemId": null
+      },
+      {
+        "position": 13,
+        "name": "whole milk, for finishing",
+        "amount": 60,
+        "unit": "ml",
+        "note": "",
+        "optional": false,
+        "group": "To serve",
+        "pantryItemId": "whole-milk"
+      },
+      {
+        "position": 14,
+        "name": "fresh tagliatelle",
+        "amount": 500,
+        "unit": "g",
+        "note": "or pappardelle, never spaghetti",
+        "optional": false,
+        "group": "To serve",
+        "pantryItemId": "tagliatelle"
+      },
+      {
+        "position": 15,
+        "name": "Parmigiano Reggiano, finely grated",
+        "amount": 60,
+        "unit": "g",
+        "note": "plus more at the table",
+        "optional": false,
+        "group": "To serve",
+        "pantryItemId": "parmigiano"
+      }
+    ],
+    "steps": [
+      {
+        "position": 0,
+        "title": "Render the pancetta",
+        "body": "In a heavy bottomed Dutch oven or wide brazier over medium low heat, melt the butter and add the pancetta. Render slowly for 8 to 10 minutes, stirring occasionally, until the fat has fully melted and the pancetta is pale gold. Not crispy. You are building a fat base, not making bacon.",
+        "timerSeconds": 540,
+        "ingredientPositions": [
+          0,
+          1
+        ]
+      },
+      {
+        "position": 1,
+        "title": "Build the soffritto",
+        "body": "Add the onion, carrot and celery to the rendered fat. Cook over low heat for 15 to 20 minutes, stirring frequently, until completely softened, translucent and sweet. No browning at all. The soffritto should melt toward a paste. Season with a pinch of the salt.",
+        "timerSeconds": 1080,
+        "ingredientPositions": [
+          2,
+          3,
+          4,
+          11
+        ]
+      },
+      {
+        "position": 2,
+        "title": "Brown the meat properly",
+        "body": "Raise the heat to medium high. Add the beef and pork in two or three additions, breaking them up with a wooden spoon. This step is critical and the usual failure point: added all at once the meat releases water and steams grey instead of browning. Wait for each addition to take color before the next.",
+        "timerSeconds": 600,
+        "ingredientPositions": [
+          5,
+          6
+        ]
+      },
+      {
+        "position": 3,
+        "title": "Milk first",
+        "body": "Turn the heat to low and pour in the 120 ml of milk. Simmer gently, stirring, until it has almost completely evaporated, about 15 minutes. The milk goes in before the wine, which is the detail most versions get backwards. It tenderizes the meat and takes the edge off the acid to come.",
+        "timerSeconds": 900,
+        "ingredientPositions": [
+          7
+        ]
+      },
+      {
+        "position": 4,
+        "title": "Then the wine",
+        "body": "Add the white wine and simmer until it too has nearly evaporated, about 12 minutes. White, not red. Red overwhelms a sauce this restrained.",
+        "timerSeconds": 720,
+        "ingredientPositions": [
+          8
+        ]
+      },
+      {
+        "position": 5,
+        "title": "The small amount of tomato",
+        "body": "Stir in the tomato paste and cook it for two minutes to lose the tinny edge. Then add the stock, the rest of the salt and the pepper. This is the entire tomato content of a real Bolognese. If it looks wrong to you, that is the point.",
+        "timerSeconds": 120,
+        "ingredientPositions": [
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "position": 6,
+        "title": "The long simmer",
+        "body": "Bring to the barest simmer, a bubble every second or two, and leave it uncovered or barely covered for 3 to 4 hours. Stir every half hour and add a splash of water or stock if it tightens too far. It is done when the fat has separated and pools at the edges and the meat has gone completely soft. Do not rush this; there is no shortcut that produces the same sauce.",
+        "timerSeconds": 12600,
+        "ingredientPositions": []
+      },
+      {
+        "position": 7,
+        "title": "Finish with milk",
+        "body": "Off the heat, stir in the final 60 ml of milk. Taste and correct the salt. Let it sit while the pasta cooks. Better still, cool it and hold it overnight.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          13
+        ]
+      },
+      {
+        "position": 8,
+        "title": "Marry the pasta and the sauce",
+        "body": "Boil the tagliatelle in well salted water until just shy of done. Drain, reserving a cup of the water, and toss the pasta into the pan of sauce over low heat for a minute with the grated Parmigiano and a splash of pasta water. The sauce coats the noodle, the noodle is not buried under it. Serve immediately.",
+        "timerSeconds": null,
+        "ingredientPositions": [
+          14,
+          15
+        ]
+      }
+    ]
+  }
+]

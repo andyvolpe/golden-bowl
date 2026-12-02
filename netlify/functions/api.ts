@@ -1,4 +1,237 @@
 import type { Context } from '@netlify/functions'
+import { z } from 'zod'
+import {
+  AdjustInput,
+  PantryCategory,
+  PantryItemInput,
+  RecipeCategory,
+  RecipeInput,
+  ShoppingLineInput,
+  TrackingMode,
+  buildWithdrawalPlan,
+} from '@core/index'
+import type { Db } from '@server/db/client'
+import {
+  type Services,
+  checkPassphrase,
+  clearSessionCookie,
+  createServices,
+  sessionCookie,
+  signSession,
+} from '@server/services'
+import { withDb } from './lib/db'
+import { type Env, readEnv } from './lib/env'
+import { HttpError, error, hasSession, json, parseJson, text } from './lib/http'
 
-export default async (_req: Request, _context: Context): Promise<Response> =>
-  Response.json({ error: 'not implemented' }, { status: 501 })
+type ApiEnv = Pick<Env, 'APP_PASSPHRASE' | 'SESSION_SECRET'> & Partial<Pick<Env, 'NETLIFY_DATABASE_URL'>>
+
+export type HandlerOptions = {
+  /** Fixed services (tests). Wins over `withServices`. */
+  services?: Services
+  /** Production: build services per invocation. Defaults to a fresh neon Pool per request. */
+  withServices?: <T>(run: (services: Services) => Promise<T>) => Promise<T>
+  /** Environment. Defaults to `readEnv`, evaluated per request. */
+  env?: ApiEnv
+  /** Delay before a wrong passphrase answers. Default 400. */
+  failDelayMs?: number
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+// Body envelopes, composed from the shared schemas.
+const SessionBody = z.object({ passphrase: z.string() })
+const PantryAddBody = PantryItemInput.omit({ trackingMode: true }).extend({
+  id: z.string().default(''),
+  archivedAt: z.string().nullable().default(null),
+  trackingMode: TrackingMode.optional(),
+  clientId: z.string().min(1),
+})
+const ShoppingAddBody = z.object({ lines: z.array(ShoppingLineInput) })
+const BoughtBody = z.object({ restock: z.boolean().optional(), clientId: z.string().optional() })
+const ClearBody = z.object({ ids: z.array(z.string()).optional() })
+const RecipePutBody = RecipeInput.extend({ id: z.string().optional() })
+
+function query<S extends z.ZodType>(url: URL, name: string, schema: S): z.output<S> | undefined {
+  const v = url.searchParams.get(name)
+  if (v === null || v === '') return undefined
+  const res = schema.safeParse(v)
+  if (!res.success) throw new HttpError(400, `Invalid ${name}`)
+  return res.data
+}
+const posInt = z.coerce.number().int().positive()
+const flag = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1')
+
+function routePath(pathname: string): string[] {
+  const p = pathname
+    .replace(/^\/\.netlify\/functions\/api(?=\/|$)/, '')
+    .replace(/^\/api(?=\/|$)/, '')
+  return p.split('/').filter(Boolean).map(decodeURIComponent)
+}
+
+async function route(
+  req: Request,
+  url: URL,
+  seg: string[],
+  s: Services,
+): Promise<Response> {
+  const m = req.method
+  const [a, b, c] = seg
+  const n = seg.length
+
+  // ---- pantry
+  if (a === 'pantry') {
+    if (n === 1 && m === 'GET') {
+      return json(
+        await s.pantry.list({
+          category: query(url, 'category', PantryCategory),
+          lowOnly: query(url, 'lowOnly', flag),
+          query: query(url, 'query', z.string()),
+          includeArchived: query(url, 'includeArchived', flag),
+        }),
+      )
+    }
+    if (n === 1 && m === 'POST') {
+      const body = await parseJson(req, PantryAddBody)
+      return json(await s.pantry.add({ ...body, source: 'ui' }), 201)
+    }
+    if (n === 2 && m === 'GET') {
+      const item = await s.pantry.get(b!)
+      return item ? json(item) : error(404, `Pantry item not found: ${b}`)
+    }
+    if (n === 2 && m === 'PATCH') {
+      // The pantry service has no update function yet (name, par, category, location, tags,
+      // package, trackingMode). Left unimplemented rather than editing state outside a service.
+      return error(501, 'Editing pantry item fields is not implemented yet')
+    }
+    if (n === 3 && b && c === 'archive' && m === 'POST') return json(await s.pantry.archive(b))
+    if (n === 3 && b && c === 'history' && m === 'GET') {
+      return json(await s.pantry.history(b, query(url, 'limit', posInt)))
+    }
+    if (n === 3 && b && c === 'adjust' && m === 'POST') {
+      const input = await parseJson(req, AdjustInput, { pantryItemId: b, source: 'ui' })
+      return json(await s.pantry.adjust(input))
+    }
+  }
+
+  // ---- recipes
+  if (a === 'recipes') {
+    if (n === 1 && m === 'GET') {
+      return json(
+        await s.recipes.list({
+          category: query(url, 'category', RecipeCategory),
+          query: query(url, 'query', z.string()),
+        }),
+      )
+    }
+    if (n === 2 && m === 'GET') {
+      const r = await s.recipes.get(b!)
+      return r ? json(r) : error(404, `Recipe not found: ${b}`)
+    }
+    if (n === 2 && m === 'PUT') {
+      const body = await parseJson(req, RecipePutBody)
+      if (body.id && body.id !== b) throw new HttpError(400, 'Recipe id does not match the path')
+      return json(await s.recipes.save({ ...body, id: b! }))
+    }
+    if (n === 2 && m === 'DELETE') {
+      return (await s.recipes.delete(b!)) ? json({ ok: true }) : error(404, `Recipe not found: ${b}`)
+    }
+    if (n === 3 && b && c === 'gaps' && m === 'GET') {
+      const servings = query(url, 'servings', posInt)
+      if (!servings) throw new HttpError(400, 'servings is required')
+      return json(await s.recipes.gaps(b, servings))
+    }
+    if (n === 3 && b && c === 'markdown' && m === 'GET') {
+      const md = await s.recipes.markdown(b)
+      return md === null ? error(404, `Recipe not found: ${b}`) : text(md, 'text/markdown; charset=utf-8')
+    }
+    if (n === 3 && b && c === 'plan' && m === 'GET') {
+      const servings = query(url, 'servings', posInt)
+      if (!servings) throw new HttpError(400, 'servings is required')
+      const recipe = await s.recipes.get(b)
+      if (!recipe) return error(404, `Recipe not found: ${b}`)
+      return json(buildWithdrawalPlan(recipe, await s.pantry.list(), servings))
+    }
+  }
+
+  // ---- cooks
+  if (a === 'cooks') {
+    if (n === 2 && b === 'finish' && m === 'POST') {
+      // The service validates the body with its own Zod schema; a ZodError becomes a 400.
+      const body = (await parseJson(req, z.looseObject({}))) as Parameters<Services['cooks']['finish']>[0]
+      return json(await s.cooks.finish(body), 201)
+    }
+    if (n === 1 && m === 'GET') {
+      return json(await s.cooks.list({ since: query(url, 'since', z.string()), limit: query(url, 'limit', posInt) }))
+    }
+  }
+
+  // ---- shopping
+  if (a === 'shopping') {
+    if (n === 1 && m === 'GET') {
+      return json(await s.shopping.get({ includeDone: query(url, 'includeDone', flag) }))
+    }
+    if (n === 1 && m === 'POST') {
+      const { lines } = await parseJson(req, ShoppingAddBody)
+      return json(await s.shopping.add(lines), 201)
+    }
+    if (n === 2 && b === 'clear' && m === 'POST') {
+      const { ids } = await parseJson(req, ClearBody)
+      return json({ removed: await s.shopping.clear(ids) })
+    }
+    if (n === 3 && b && c === 'bought' && m === 'POST') {
+      return json(await s.shopping.markBought(b, await parseJson(req, BoughtBody)))
+    }
+  }
+
+  return error(404, 'Not found')
+}
+
+function failure(e: unknown): Response {
+  if (e instanceof HttpError) {
+    return json(e.details ? { error: e.message, issues: e.details } : { error: e.message }, e.status)
+  }
+  if (e instanceof z.ZodError) return json({ error: 'Invalid request', issues: e.issues }, 400)
+  const msg = e instanceof Error ? e.message : ''
+  if (/not found/i.test(msg)) return error(404, msg)
+  if (/already exists/i.test(msg)) return error(409, msg)
+  if (/tracked by (quantity|level)|needs a package size/i.test(msg)) return error(400, msg)
+  console.error('api error', e)
+  return error(500, 'Something went wrong')
+}
+
+export function createHandler(opts: HandlerOptions = {}) {
+  return async (req: Request, _context?: Context): Promise<Response> => {
+    try {
+      const url = new URL(req.url)
+      const seg = routePath(url.pathname)
+      const env: ApiEnv = opts.env ?? readEnv(['APP_PASSPHRASE', 'SESSION_SECRET', 'NETLIFY_DATABASE_URL'])
+
+      if (seg[0] === 'session' && seg.length === 1) {
+        if (req.method === 'POST') {
+          const { passphrase } = await parseJson(req, SessionBody)
+          if (!checkPassphrase(passphrase, env.APP_PASSPHRASE)) {
+            await wait(opts.failDelayMs ?? 400)
+            return error(401, 'Wrong passphrase')
+          }
+          return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(signSession(env.SESSION_SECRET, Date.now())) })
+        }
+        if (req.method === 'DELETE') return json({ ok: true }, 200, { 'Set-Cookie': clearSessionCookie() })
+        if (req.method === 'GET') return hasSession(req, env) ? json({ ok: true }) : error(401, 'Sign in')
+        return error(405, 'Method not allowed')
+      }
+
+      if (!hasSession(req, env)) return error(401, 'Sign in')
+
+      const run = (s: Services) => route(req, url, seg, s)
+      if (opts.services) return await run(opts.services)
+      if (opts.withServices) return await opts.withServices(run)
+      const dbUrl = env.NETLIFY_DATABASE_URL ?? readEnv(['NETLIFY_DATABASE_URL']).NETLIFY_DATABASE_URL
+      return await withDb(dbUrl, (db: Db) => run(createServices(db)))
+    } catch (e) {
+      return failure(e)
+    }
+  }
+}
+
+const handler = createHandler()
+export default async (req: Request, context: Context): Promise<Response> => handler(req, context)
