@@ -1,0 +1,70 @@
+.add {
+  margin-top: var(--s-6);
+}
+
+.line {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  column-gap: var(--s-3);
+  align-items: start;
+}
+
+.check {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -11px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: var(--radius);
+  color: var(--bone);
+}
+
+.checked .box {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.note {
+  color: var(--ink-3);
+}
+
+.qty {
+  padding-top: 5px;
+}
+
+.choice {
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin-left: calc(-1 * var(--s-3));
+}
+
+.bought {
+  margin-top: var(--s-7);
+}

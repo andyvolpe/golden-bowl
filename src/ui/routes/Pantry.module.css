@@ -1,0 +1,75 @@
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin-top: var(--s-6);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.group {
+  margin-top: var(--s-7);
+}
+
+.groupHead {
+  display: block;
+  padding: var(--s-2) var(--s-3);
+  margin-inline: calc(-1 * var(--s-3));
+  background: var(--bone-sunk);
+}
+
+.row {
+  grid-template-columns: minmax(0, 1fr) 4.5rem 7rem auto;
+}
+
+.rowLevel {
+  grid-template-columns: minmax(0, 1fr) 4.5rem 7rem auto;
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.control {
+  justify-self: end;
+}
+
+@media (max-width: 639px) {
+  .row,
+  .rowLevel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name status'
+      'qty control';
+    row-gap: var(--s-2);
+  }
+  .row .nameCell,
+  .rowLevel .nameCell { grid-area: name; }
+  .row .statusCell,
+  .rowLevel .statusCell { grid-area: status; }
+  .row .qtyCell,
+  .rowLevel .qtyCell { grid-area: qty; text-align: left; }
+  .row .control,
+  .rowLevel .control { grid-area: control; }
+  .rowLevel .control { grid-column: 1 / -1; justify-self: start; }
+  .rowLevel .qtyCell { display: none; }
+  .rowLevel { grid-template-areas: 'name status' 'control control'; }
+}
+
+.stateText {
+  margin-top: var(--s-6);
+  color: var(--ink-3);
+}

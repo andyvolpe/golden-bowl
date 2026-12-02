@@ -1,0 +1,6 @@
+.rule {
+  border: 0;
+  border-top: 1px solid var(--linen);
+  margin: 0;
+  height: 0;
+}

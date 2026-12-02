@@ -1,0 +1,70 @@
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+  color: var(--ink-2);
+}
+
+.adjust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding-top: var(--s-5);
+}
+
+.exact {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-3);
+}
+
+.exactField {
+  width: 10rem;
+}
+
+.toolbar {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.history {
+  grid-template-columns: 8.5rem 6.5rem minmax(0, 1fr) 6rem auto;
+  align-items: start;
+}
+
+.when {
+  color: var(--ink-3);
+}
+
+.noteCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.note {
+  color: var(--ink-2);
+}
+
+@media (max-width: 639px) {
+  .history {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'when reason delta'
+      'note note undo';
+    row-gap: var(--s-2);
+  }
+  .history .when { grid-area: when; }
+  .history .reason { grid-area: reason; }
+  .history .noteCell { grid-area: note; }
+  .history .delta { grid-area: delta; }
+  .history .undo { grid-area: undo; justify-self: end; }
+}
+
+.stepperRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}

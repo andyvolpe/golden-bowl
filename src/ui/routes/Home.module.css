@@ -1,0 +1,18 @@
+.low {
+  grid-template-columns: 1fr 5.5rem 7rem;
+}
+
+.cook {
+  grid-template-columns: 1fr auto;
+}
+
+@media (max-width: 479px) {
+  .low {
+    grid-template-columns: 1fr auto 5.5rem;
+    column-gap: var(--s-3);
+  }
+}
+
+.cookMeta {
+  color: var(--ink-3);
+}

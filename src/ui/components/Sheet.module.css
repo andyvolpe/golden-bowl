@@ -1,0 +1,52 @@
+.sheet {
+  position: fixed;
+  inset: 0;
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--bone-raised);
+  color: var(--ink);
+  overflow: auto;
+  box-shadow: 0 -12px 48px color-mix(in srgb, var(--brass) 26%, transparent);
+  animation: rise var(--dur) var(--ease);
+}
+
+.sheet::backdrop {
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+@media (min-width: 640px) {
+  .sheet {
+    margin: auto;
+    width: min(34rem, calc(100% - 2 * var(--s-5)));
+    border-radius: 6px;
+    box-shadow: 0 18px 56px color-mix(in srgb, var(--brass) 24%, transparent);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding: var(--s-5) var(--s-5) calc(var(--s-5) + env(safe-area-inset-bottom));
+}
+
+.title {
+  margin: 0;
+  font-weight: 400;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

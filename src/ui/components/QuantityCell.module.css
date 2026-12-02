@@ -1,0 +1,9 @@
+.cell {
+  display: block;
+  min-width: 7ch;
+  text-align: right;
+  white-space: nowrap;
+}
+.ink { color: var(--ink); }
+.brass { color: var(--brass); }
+.muted { color: var(--ink-3); }

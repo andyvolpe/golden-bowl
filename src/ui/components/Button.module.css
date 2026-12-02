@@ -1,0 +1,39 @@
+.button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--radius);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--dur-fast) ease-out,
+    color var(--dur-fast) ease-out,
+    opacity var(--dur-fast) ease-out;
+}
+
+.primary { background: var(--ink); color: var(--bone); }
+.accent { background: var(--brass); color: var(--bone-raised); }
+.quiet { background: transparent; color: var(--ink-2); padding: 0 var(--s-3); }
+
+@media (hover: hover) {
+  .primary:hover:not(:disabled) { background: var(--ink-2); }
+  .accent:hover:not(:disabled) { opacity: 0.9; }
+  .quiet:hover:not(:disabled) { color: var(--ink); background: var(--bone-sunk); }
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-height: 44px;
+  }
+}
