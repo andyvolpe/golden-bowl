@@ -1,0 +1,24 @@
+.slot {
+  margin-top: var(--s-7);
+}
+
+.head {
+  display: block;
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--linen);
+}
+
+.row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}

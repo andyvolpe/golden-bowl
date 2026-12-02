@@ -1,0 +1,67 @@
+.intro {
+  margin: 0;
+}
+
+.head {
+  display: block;
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--linen);
+}
+
+.qtyRow {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.check {
+  width: 20px;
+  height: 20px;
+  margin: 12px;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.amount {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 9rem;
+}
+
+.amount input {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.levelRow {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--s-2);
+}
+
+.untrackedRow {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+
+@media (max-width: 639px) {
+  .qtyRow {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .amount {
+    grid-column: 2;
+    width: 100%;
+  }
+}
