@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { cx } from '../lib/cx'
+import { Icon, type IconName } from './Icon'
 import styles from './Shell.module.css'
 
-const NAV = [
-  { to: '/recipes', label: 'Recipes' },
-  { to: '/pantry', label: 'Pantry' },
-  { to: '/list', label: 'List' },
+const NAV: { to: string; label: string; icon: IconName }[] = [
+  { to: '/recipes', label: 'Recipes', icon: 'book' },
+  { to: '/pantry', label: 'Pantry', icon: 'jar' },
+  { to: '/list', label: 'List', icon: 'list' },
 ]
 
 /** Top bar with wordmark and nav, a bottom bar on narrow screens, and the page measure. */
@@ -25,7 +26,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 to={n.to}
                 className={({ isActive }) => cx('t-micro', styles.link, isActive && styles.active)}
               >
-                {n.label}
+                <Icon name={n.icon} size={18} className={styles.linkIcon} />
+                <span>{n.label}</span>
               </NavLink>
             ))}
           </nav>

@@ -11,7 +11,7 @@ import styles from './Pantry.module.css'
 export function Pantry() {
   const { items, loading, error, adjust } = usePantry()
   const [query, setQuery] = useState('')
-  const [lowOnly, setLowOnly] = useState(false)
+  const [lowOnly, setLowOnly] = useState(() => new URLSearchParams(window.location.search).get('low') === '1')
   const [location, setLocation] = useState<Location | null>(null)
   const [adding, setAdding] = useState(false)
 
