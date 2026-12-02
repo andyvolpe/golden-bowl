@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
-import { useOnline, usePantry, useWaitingCount } from '../data'
+import { useOnline, usePantry, useSessionUnverified, useWaitingCount } from '../data'
 import { cx } from '../lib/cx'
 import { Icon, type IconName } from './Icon'
+import { TimerWatcher } from './TimerWatcher'
 import styles from './Shell.module.css'
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
@@ -16,12 +17,13 @@ function OfflineIndicator() {
   const online = useOnline()
   const waiting = useWaitingCount()
   const { stale } = usePantry()
+  const unverified = useSessionUnverified()
   let text = ''
   if (waiting > 0) {
     const n = `${waiting} ${waiting === 1 ? 'change' : 'changes'} waiting`
     text = online ? n : `Offline, ${n}`
   } else if (!online) text = 'Offline'
-  else if (stale) text = 'Showing saved pantry'
+  else if (stale || unverified) text = 'Showing saved pantry'
   if (!text) return null
   return (
     <span className={cx('t-micro', styles.offline)} role="status">
@@ -56,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className={styles.main}>{children}</main>
+      <TimerWatcher />
     </div>
   )
 }

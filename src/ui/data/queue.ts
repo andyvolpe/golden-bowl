@@ -92,6 +92,21 @@ export function useWaitingCount(): number {
   return q.entries.filter((e) => e.state === 'pending' || e.state === 'sent').length
 }
 
+// ---- acks: how many entries the server has settled this page life, for views that refetch
+
+let ackCount = 0
+const ackListeners = new Set<() => void>()
+function bumpAck() {
+  ackCount += 1
+  ackListeners.forEach((l) => l())
+}
+function subscribeAck(l: () => void): () => void {
+  ackListeners.add(l)
+  return () => ackListeners.delete(l)
+}
+/** Rises each time the server settles a queued entry. Compare to an earlier read to know. */
+export const useAckCount = (): number => useSyncExternalStore(subscribeAck, () => ackCount, () => 0)
+
 // ---- replay
 
 export type QueueEvent =
@@ -122,12 +137,15 @@ async function pump(): Promise<void> {
       commit(markSent(state, next.clientId))
       try {
         const result = await api.pantry.adjust(next.input.pantryItemId, toBody(next.input))
-        commit(prune(markAcked(state, next.clientId)))
+        // Base item first, then retire the entry, so no frame shows the delta gone over the old base.
         sink?.({ type: 'acked', result })
+        commit(prune(markAcked(state, next.clientId)))
+        bumpAck()
       } catch (e) {
         if (isPermanent(e)) {
           commit(prune(markAcked(state, next.clientId)))
           sink?.({ type: 'rejected', message: e.message })
+          bumpAck()
         } else {
           commit(markFailed(state, next.clientId))
           const attempts = state.entries.find((x) => x.clientId === next.clientId)?.attempts ?? 1

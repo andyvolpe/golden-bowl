@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conv, family, fmtAmt, fmtQty, isCount, roundUnit } from '../units'
+import { assertWhole, conv, family, fmtAmt, fmtQty, isCount, isCountUnit, roundUnit } from '../units'
 
 describe('family', () => {
   it('classifies units', () => {
@@ -111,8 +111,27 @@ describe('fmtQty', () => {
   it('uses no fractions and a unit suffix', () => {
     expect(fmtQty(300, 'g')).toBe('300 g')
     expect(fmtQty(6, '')).toBe('6')
-    expect(fmtQty(0.5, 'jar')).toBe('0.50 jar')
     expect(fmtQty(3, 'clove')).toBe('3 clove')
     expect(fmtQty(1.5, 'cup')).toBe('1.50 cup')
+  })
+  it('renders count-family quantities with no decimals', () => {
+    expect(fmtQty(20, 'clove')).toBe('20 clove')
+    expect(fmtQty(2.4, 'bag')).toBe('2 bag')
+    expect(fmtQty(3.2, '')).toBe('3')
+  })
+})
+
+describe('isCountUnit and assertWhole', () => {
+  it('knows the count family, including the bare unit', () => {
+    expect(isCountUnit('')).toBe(true)
+    expect(isCountUnit('clove')).toBe(true)
+    expect(isCountUnit('g')).toBe(false)
+  })
+  it('throws for a fractional count and passes whole counts and measured units', () => {
+    expect(() => assertWhole(3.6, 'clove')).toThrow(/whole/)
+    expect(() => assertWhole(1.2, '')).toThrow(/whole/)
+    expect(() => assertWhole(3, 'clove')).not.toThrow()
+    expect(() => assertWhole(0.1 + 0.2 + 2.7, '')).not.toThrow()
+    expect(() => assertWhole(1.5, 'g')).not.toThrow()
   })
 })

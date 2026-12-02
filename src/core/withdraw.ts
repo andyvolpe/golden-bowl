@@ -66,6 +66,7 @@ export function buildWithdrawalPlan(
       unit: item.unit,
       amount: rounded,
       capped: rounded > item.qty,
+      suggested: manual ? 0 : Math.min(rounded, item.qty),
       inStock: item.qty,
       checked: item.qty > 0 && !manual,
       mode: 'quantity',

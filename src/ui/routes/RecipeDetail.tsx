@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { fmtAmt, fmtQty, ingredientStatus, scaleRecipe } from '@core/index'
+import { fmtAmt, fmtQty, gaps as computeGaps, ingredientStatus, scaleRecipe } from '@core/index'
 import type { Gap, Ingredient, PantryItem, Recipe } from '@core/index'
 import { api } from '../api/client'
 import {
@@ -56,7 +56,7 @@ function isGap(g: Gap): boolean {
 function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const { items } = usePantry()
+  const { items, loading: pantryLoading } = usePantry()
   const [servings, setServings] = useState(recipe.servings)
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -70,26 +70,11 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
     [scaled.ingredients],
   )
 
-  const [gaps, setGaps] = useState<Gap[] | null>(null)
-  const [gapError, setGapError] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    const t = window.setTimeout(() => {
-      api.recipes
-        .gaps(recipe.id, servings)
-        .then((g) => {
-          if (!live) return
-          setGaps(g)
-          setGapError(null)
-        })
-        .catch((e: unknown) => live && setGapError(errorMessage(e)))
-    }, 250)
-    return () => {
-      live = false
-      window.clearTimeout(t)
-    }
-    // Pantry changes shift the gaps too, so the item list is a dependency.
-  }, [recipe.id, servings, items])
+  // Gaps come from core against the pantry store, so they work offline and move with every tap.
+  const gaps = useMemo(
+    () => (pantryLoading ? null : computeGaps(recipe, items, servings)),
+    [recipe, items, servings, pantryLoading],
+  )
 
   const openCook = () => navigate(`/recipes/${encodeURIComponent(recipe.id)}/cook`, { state: { servings } })
 
@@ -124,7 +109,9 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
         {recipe.subtitle ? <p className={`t-lede ${page.lede}`}>{recipe.subtitle}</p> : null}
         <div className={`t-micro ${styles.micro}`}>
           <span>{words(recipe.category)}</span>
-          <span>{recipe.servings} servings</span>
+          <span>
+            {recipe.servings} {recipe.servings === 1 ? 'serving' : 'servings'}
+          </span>
           {recipe.timeActive ? <span>Active {recipe.timeActive}</span> : null}
           {recipe.timeTotal ? <span>Total {recipe.timeTotal}</span> : null}
         </div>
@@ -177,6 +164,7 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
           <div className={styles.servings}>
             <MicroLabel as="span">Servings</MicroLabel>
             <Stepper
+              itemName="servings"
               value={servings}
               disableLess={servings <= 1}
               onLess={() => setServings((s) => Math.max(1, s - 1))}
@@ -217,7 +205,6 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
             Gaps
           </MicroLabel>
         </div>
-        {gapError ? <p className={`t-small ${page.error} ${styles.gapNote}`}>{gapError}</p> : null}
         {gaps && shownGaps.length === 0 ? <p className={`t-body ${page.empty}`}>Nothing missing.</p> : null}
         {shownGaps.map((g) => (
           <Row key={g.ingredientPosition} className={styles.gapRow}>

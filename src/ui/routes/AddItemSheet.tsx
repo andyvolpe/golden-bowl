@@ -1,16 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PantryCategory, UNIT_FAMILIES, lookupPackage, packageDefaultsFor } from '@core/index'
+import { PantryCategory, lookupPackage, packageDefaultsFor } from '@core/index'
 import type { Level, Location, TrackingMode } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { PantryAddBody } from '../api/client'
 import { Button, Chip, Field, FractionPicker, LevelButtons, MicroLabel, Sheet, useToast } from '../components'
 import { usePantry } from '../data'
-import { LOCATIONS, errorMessage, words } from '../lib/labels'
+import { LOCATIONS, UNITS, errorMessage, words } from '../lib/labels'
 import page from './page.module.css'
 import styles from './AddItemSheet.module.css'
 
-const UNITS = [...UNIT_FAMILIES.mass, ...UNIT_FAMILIES.volume, ...UNIT_FAMILIES.count]
 const LEVEL_PACKAGES = ['jar', 'bottle', 'bag', 'box', 'can', 'tube']
 const CATEGORIES = PantryCategory.options
 

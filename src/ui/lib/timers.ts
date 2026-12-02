@@ -76,6 +76,9 @@ export function useWakeLock(): void {
     const acquire = async () => {
       try {
         if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return
+        // Let go of any lock we already hold, so a re-acquire never leaves one dangling.
+        await sentinel?.release().catch(() => {})
+        sentinel = null
         const s = await navigator.wakeLock.request('screen')
         if (cancelled) void s.release()
         else sentinel = s

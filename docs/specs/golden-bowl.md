@@ -257,7 +257,7 @@ Pure functions, no I/O, no `Date.now()` in anything asserted. Time is passed in.
   the shopping lines to add: only items this cook drew down to at or below par, as a name with a
   "Running low" note and no quantity.
 - Baking warnings: for a recipe in the baking category, list ingredient lines using volume units
-  other than tsp, tbsp, and pinch, and step bodies containing a number equal to any ingredient's
+  other than tsp, tbsp, pinch, ml, and l (metric volume is fine in baking), and step bodies containing a number equal to any ingredient's
   amount. Warnings, never rejection.
 - Offline queue: a pure reducer over queued adjustments. Entries carry a client id and a delta;
   enqueue, acknowledge, and replay are idempotent by client id (ADR 0007). A "set to X" gesture
@@ -269,7 +269,7 @@ Pure functions, no I/O, no `Date.now()` in anything asserted. Time is passed in.
 Changes relative to the architecture doc's section 4:
 
 - Pantry item gains `tracking_mode` (quantity or level), `package_unit` and `package_contains`
-  (nullable for items with no package), and `archived_at`. Category list adds `condiment`. For a
+  (nullable for items with no package), and `archived_at`. A level item keeps `package_contains` as information about one package (ADR 0008) while its `qty` is in packages; it is null when no package size is known. Category list adds `condiment`. For a
   level item, `unit` is the package unit, `qty` is in packages, `par` is 0.25.
 - Adjustment gains `source` (ui, mcp, seed) and `client_id` (text, unique). The foreign key to
   the pantry item no longer cascades; pantry items are archived, never deleted (Q23). `note`
@@ -278,6 +278,7 @@ Changes relative to the architecture doc's section 4:
   Ingredients no step claims render under the first step.
 - Shopping line: `reason` is renamed `note`; `qty` becomes nullable; gains `auto_added` so a
   level raised back to half or full can remove the line it created, if still open.
+- Cook log gains `client_id` (text, unique) so finishing a cook is idempotent.
 - Everything else as the architecture doc has it: slugs as primary keys (ADR 0004), cook log
   with denormalised title, settings as key and JSON value.
 

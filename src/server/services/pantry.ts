@@ -3,14 +3,18 @@ import { z } from 'zod'
 import {
   AdjustInput,
   type Adjustment,
+  LEVEL_PAR,
   PantryCategory,
   PantryItemInput,
   PantryItemPatch,
   type PantryItem,
   Source,
   TrackingMode,
+  assertWhole,
+  family,
   findTypicalPackage,
   fmtQty,
+  isCountUnit,
   levelFromQty,
   lookupPackage,
   packageDefaultsFor,
@@ -20,6 +24,7 @@ import {
 } from '@core/index'
 import type { Db } from '../db/client'
 import { pantryAdjustments, pantryItems } from '../db/schema'
+import { BadRequest, Conflict, NotFound } from './errors'
 import {
   removeAutoLine,
   round6,
@@ -28,7 +33,14 @@ import {
   upsertAutoLine,
 } from './shared'
 
-const LEVEL_PAR = 0.25
+/** Core's whole-count rule as a BadRequest. */
+function wholeOrBad(qty: number, unit: string, what: string): void {
+  try {
+    assertWhole(qty, unit)
+  } catch {
+    throw new BadRequest(`${what} would be ${qty} ${unit}`.trim() + ', but countable units are whole')
+  }
+}
 
 const AddInput = PantryItemInput.omit({ trackingMode: true }).extend({
   trackingMode: TrackingMode.optional(),
@@ -53,7 +65,7 @@ export type ListOptions = {
 
 async function lockItem(tx: Db, id: string) {
   const [row] = await tx.select().from(pantryItems).where(eq(pantryItems.id, id)).for('update')
-  if (!row) throw new Error(`Pantry item not found: ${id}`)
+  if (!row) throw new NotFound(`Pantry item not found: ${id}`)
   return row
 }
 
@@ -86,7 +98,7 @@ export async function applyAdjustment(
   else if (input.qty !== undefined) delta = input.qty - current
   else {
     if (row.trackingMode !== 'level') {
-      throw new Error(`${row.name} is tracked by quantity, not level`)
+      throw new BadRequest(`${row.name} is tracked by quantity, not level`)
     }
     delta = qtyFromLevel(input.level!) - current
   }
@@ -96,8 +108,13 @@ export async function applyAdjustment(
     delta = -current
     notes.push('capped at stock')
   }
+  const wasCapped = notes.includes('capped at stock')
   delta = round6(delta)
   const newQty = round6(current + delta)
+  if (row.trackingMode !== 'level') {
+    if (!wasCapped) wholeOrBad(delta, row.unit, `Change to ${row.name}`)
+    wholeOrBad(newQty, row.unit, `${row.name}`)
+  }
 
   const [updated] = await tx
     .update(pantryItems)
@@ -118,26 +135,21 @@ export async function applyAdjustment(
     })
     .returning()
 
-  // Shopping side effects, same transaction.
+  // Shopping side effects, same transaction. Any drop that lands at or below par adds the
+  // auto line, whatever the reason; a cook's restock lines dedupe against it by slug.
+  const after = toPantryItem(updated!)
+  const st = status(after)
   const isLevel = row.trackingMode === 'level'
-  const fromUserOrClaude = input.source === 'ui' || input.source === 'mcp'
-  if (isLevel) {
-    if (newQty <= LEVEL_PAR && delta !== 0 && input.reason !== 'initial') {
-      await upsertAutoLine(tx, row, 'Running low')
-    } else if (newQty >= 0.5) {
-      await removeAutoLine(tx, row.id)
-    }
-  } else if (
-    newQty <= row.par &&
-    delta < 0 &&
-    fromUserOrClaude &&
-    (input.reason === 'correction' || input.reason === 'used')
-  ) {
+  if (delta < 0 && (st === 'low' || st === 'out')) {
     await upsertAutoLine(
       tx,
       row,
-      `Running low, ${fmtQty(newQty, row.unit)} left, par ${fmtQty(row.par, row.unit)}`,
+      isLevel
+        ? 'Running low'
+        : `Running low, ${fmtQty(newQty, row.unit)} left, par ${fmtQty(row.par, row.unit)}`,
     )
+  } else if (isLevel && newQty >= 0.5) {
+    await removeAutoLine(tx, row.id)
   }
 
   return { item: toPantryItem(updated!), adjustment: toAdjustment(adj!), duplicate: false }
@@ -193,9 +205,11 @@ export function createPantryService(db: Db) {
           return { item: toPantryItem(it!), adjustment: toAdjustment(prior), duplicate: true }
         }
         const [exists] = await tx.select({ id: pantryItems.id }).from(pantryItems).where(eq(pantryItems.id, id))
-        if (exists) throw new Error(`Pantry item already exists: ${id}`)
+        if (exists) throw new Conflict(`Pantry item already exists: ${id}`)
 
-        const trackingMode = input.trackingMode ?? packageDefaultsFor(input.category).trackingMode
+        const defaults = packageDefaultsFor(input.category)
+        const trackingMode =
+          input.trackingMode ?? (input.level !== undefined ? 'level' : defaults.trackingMode)
 
         let packageUnit = input.packageUnit
         let packageContains = input.packageContains
@@ -209,30 +223,40 @@ export function createPantryService(db: Db) {
           }
         }
 
+        let roundedNote: string | null = null
         let unit = input.unit
         let qty = input.qty
         let par = input.par
         if (trackingMode === 'level') {
-          // The package is the base unit, with contents of one.
-          unit = packageUnit ?? input.unit
-          packageUnit = packageUnit ?? (input.unit || null)
-          // contains stays information about one package; qty is in packages.
-          packageContains = packageContains ?? 1
+          // The package is the base unit. With none known, a measured input unit is not a package
+          // name, so fall back to the category default (jar, else package).
+          packageUnit =
+            packageUnit ??
+            (input.unit && family(input.unit) === 'count' ? input.unit : defaults.packageUnit)
+          unit = packageUnit
+          // contains is information about one package (ADR 0008); qty is in packages.
+          packageContains = packageContains ?? null
           qty = qtyFromLevel(input.level ?? 'full')
           par = LEVEL_PAR
         } else if (input.packagesOnHand != null) {
           if (packageContains == null) {
-            throw new Error('packagesOnHand needs a package size; none is known for this item')
+            throw new BadRequest('packagesOnHand needs a package size; none is known for this item')
           }
           qty = round6(input.packagesOnHand * packageContains)
+          if (isCountUnit(unit) && !Number.isInteger(qty)) {
+            qty = Math.round(qty)
+            roundedNote = `rounded to ${qty}`
+          }
         }
+        if (trackingMode !== 'level') wholeOrBad(qty, unit, `Quantity of ${input.name}`)
 
-        const note =
+        const assumption =
           assumed && trackingMode !== 'level' && packageUnit && packageContains != null
             ? `assumed ${packageContains} ${unit} ${packageUnit}`
             : assumed && packageUnit
               ? `assumed ${packageUnit}`
               : null
+        const note = [assumption, roundedNote].filter(Boolean).join('; ') || null
 
         const [item] = await tx
           .insert(pantryItems)
@@ -295,7 +319,7 @@ export function createPantryService(db: Db) {
         }
 
         const row = await lockItem(tx as unknown as Db, id)
-        if (row.archivedAt) throw new Error(`Pantry item is archived: ${id}`)
+        if (row.archivedAt) throw new Conflict(`Pantry item is archived: ${id}`)
 
         const set: Partial<typeof pantryItems.$inferInsert> = { updatedAt: new Date() }
         if (patch.name !== undefined) set.name = patch.name
@@ -314,12 +338,16 @@ export function createPantryService(db: Db) {
 
         let adjustment: { delta: number; unit: string; note: string } | null = null
         if (patch.trackingMode && patch.trackingMode !== row.trackingMode) {
-          const oldDesc = `${fmtQty(row.qty, row.unit)}${row.unit ? '' : ' (count)'}`
           if (patch.trackingMode === 'level') {
+            const oldDesc = `${fmtQty(row.qty, row.unit)}${row.unit ? '' : ' (count)'}`
             const packages =
               packageContains != null ? row.qty / packageContains : row.qty > 0 ? 1 : 0
             const newQty = qtyFromLevel(levelFromQty(packages))
             const unit = packageUnit ?? row.unit
+            const size =
+              packageUnit && packageContains != null
+                ? `, 1 ${packageUnit} = ${packageContains} ${row.unit}`.replace(/ $/, '')
+                : ''
             set.trackingMode = 'level'
             set.qty = newQty
             set.unit = unit
@@ -328,16 +356,26 @@ export function createPantryService(db: Db) {
             adjustment = {
               delta: round6(newQty - row.qty),
               unit,
-              note: `switched to level tracking (was ${oldDesc})`,
+              note: `switched to level tracking (was ${oldDesc}${size})`,
             }
           } else {
             const baseUnit = patch.unit ?? findTypicalPackage(name, category)?.baseUnit
             if (!baseUnit) {
-              throw new Error(
+              throw new BadRequest(
                 `Cannot switch ${row.name} to quantity tracking without a unit; pass the unit one package is measured in (for example g or ml)`,
               )
             }
-            const newQty = round6(row.qty * (packageContains ?? 1))
+            let newQty = round6(row.qty * (packageContains ?? 1))
+            const notes: string[] = []
+            if (isCountUnit(baseUnit) && !Number.isInteger(newQty)) {
+              newQty = Math.round(newQty)
+              notes.push(`rounded to ${newQty}`)
+            }
+            const oldDesc = `${levelFromQty(row.qty)}${row.unit ? ` ${row.unit}` : ''}`
+            const size =
+              packageUnit && packageContains != null
+                ? `, 1 ${packageUnit} = ${packageContains} ${baseUnit}`.replace(/ $/, '')
+                : ''
             set.trackingMode = 'quantity'
             set.qty = newQty
             set.unit = baseUnit
@@ -345,7 +383,7 @@ export function createPantryService(db: Db) {
             adjustment = {
               delta: round6(newQty - row.qty),
               unit: baseUnit,
-              note: `switched to quantity tracking (was ${oldDesc})`,
+              note: [`switched to quantity tracking (was ${oldDesc}${size})`, ...notes].join('; '),
             }
           }
         }
@@ -377,7 +415,7 @@ export function createPantryService(db: Db) {
         .set({ archivedAt: new Date(), updatedAt: new Date() })
         .where(eq(pantryItems.id, id))
         .returning()
-      if (!row) throw new Error(`Pantry item not found: ${id}`)
+      if (!row) throw new NotFound(`Pantry item not found: ${id}`)
       return toPantryItem(row)
     },
 

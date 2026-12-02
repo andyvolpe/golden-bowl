@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { roundUnit } from '@core/index'
+import { isCount, roundUnit } from '@core/index'
 import { cx } from '../lib/cx'
 import { trimNumber } from '../lib/labels'
 import { Chip } from './Chip'
@@ -36,6 +36,9 @@ function parse(text: string): number | null {
   return text.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null
 }
 
+/** A countable unit is whole: 3 cloves, never 3.5. */
+const isFraction = (n: number | null, unit: string) => n !== null && isCount(unit) && !Number.isInteger(n)
+
 /**
  * Whole package, three quarters, half, quarter, almost gone, as chips, plus a numeric Field.
  * Chips are fractions of the package, converted to the base unit. When the package was a
@@ -61,12 +64,16 @@ export function FractionPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
+  // A package of 1, or anything countable, has no useful quarters.
+  const showChips = hasPackage && packageContains !== 1 && !isCount(unit)
+  const wholeOnly = isCount(unit) && isFraction(parse(text), unit)
+
   const qtyFor = (of: number) => (hasPackage ? roundUnit(of * packageContains, unit) : 0)
   const unitWord = unit === '' ? '' : ` ${unit}`
 
   return (
     <div className={styles.picker}>
-      {hasPackage ? (
+      {showChips ? (
         <div className={styles.chips} role="group" aria-label="Fraction of a package">
           {FRACTIONS.map((f) => (
             <Chip key={f.label} selected={value !== null && value === qtyFor(f.of)} onClick={() => onChange(qtyFor(f.of))}>
@@ -81,11 +88,12 @@ export function FractionPicker({
           inputMode="decimal"
           autoComplete="off"
           value={text}
-          hint={unit ? `In ${unit}` : undefined}
+          hint={wholeOnly ? `Whole numbers for ${unit || 'items'}` : unit ? `In ${unit}` : undefined}
+          aria-invalid={wholeOnly || undefined}
           onChange={(e) => {
             setText(e.target.value)
             const n = parse(e.target.value)
-            if (n !== null) onChange(n)
+            if (n !== null && !isFraction(n, unit)) onChange(n)
           }}
         />
       ) : null}

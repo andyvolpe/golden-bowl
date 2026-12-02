@@ -72,7 +72,7 @@ function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
         {recipe.subtitle ? <span className={`t-small ${styles.subtitle}`}>{recipe.subtitle}</span> : null}
       </div>
       <div className={styles.facts}>
-        <QuantityCell>{recipe.servings} servings</QuantityCell>
+        <QuantityCell>{recipe.servings} {recipe.servings === 1 ? 'serving' : 'servings'}</QuantityCell>
         {recipe.timeTotal ? <QuantityCell tone="muted">{recipe.timeTotal}</QuantityCell> : null}
       </div>
     </Row>

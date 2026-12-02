@@ -3,6 +3,7 @@ import { type ShoppingLine, ShoppingLineInput, slugify } from '@core/index'
 import type { Db } from '../db/client'
 import { pantryItems, shoppingList } from '../db/schema'
 import { applyAdjustment, type AdjustResult } from './pantry'
+import { BadRequest, NotFound } from './errors'
 import { toShoppingLine } from './shared'
 
 export function createShoppingService(db: Db) {
@@ -87,7 +88,7 @@ export function createShoppingService(db: Db) {
       return db.transaction(async (t) => {
         const tx = t as unknown as Db
         const [existing] = await tx.select().from(shoppingList).where(eq(shoppingList.id, id))
-        if (!existing) throw new Error(`Shopping line not found: ${id}`)
+        if (!existing) throw new NotFound(`Shopping line not found: ${id}`)
         const [line] = await tx
           .update(shoppingList)
           .set({ done: true })
@@ -98,14 +99,25 @@ export function createShoppingService(db: Db) {
         if (opts.restock && existing.pantryItemId) {
           const [item] = await tx.select().from(pantryItems).where(eq(pantryItems.id, existing.pantryItemId))
           if (item) {
-            const clientId = opts.clientId ?? crypto.randomUUID()
-            const base = { pantryItemId: item.id, clientId, reason: 'restocked' as const, source: 'ui' as const }
-            adjustment = await applyAdjustment(
-              tx,
-              item.trackingMode === 'level'
-                ? { ...base, level: 'full' }
-                : { ...base, delta: item.packageContains ?? 1 },
-            )
+            if (!opts.clientId) throw new BadRequest('clientId is required when restock is true')
+            const base = {
+              pantryItemId: item.id,
+              clientId: opts.clientId,
+              reason: 'restocked' as const,
+              source: 'ui' as const,
+            }
+            if (item.trackingMode === 'level') {
+              adjustment = await applyAdjustment(tx, { ...base, level: 'full', note: 'restocked, set to full' })
+            } else {
+              if (item.packageContains == null) {
+                throw new BadRequest(`No package size known for ${item.name}. Set one on the item first.`)
+              }
+              adjustment = await applyAdjustment(tx, {
+                ...base,
+                delta: item.packageContains,
+                note: `restocked 1 ${item.packageUnit ?? 'package'} = ${item.packageContains} ${item.unit}`.trim(),
+              })
+            }
           }
         }
         return { line: toShoppingLine(line!), adjustment }

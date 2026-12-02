@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { UNIT_FAMILIES, fmtQty, normalizeUnit } from '@core/index'
+import { UNIT_FAMILIES, fmtQty, isCount, normalizeUnit } from '@core/index'
 import type { ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
 import { Button, Field, MicroLabel, QuantityCell, Row, RowControl, useToast } from '../components'
@@ -25,7 +25,7 @@ function toUnit(word: string): string | null {
 }
 
 /** "3 lemons" is qty 3, name lemons. "2 cans tomatoes" is qty 2, unit can, name tomatoes. */
-export function parseLine(text: string): { name: string; qty: number | null; unit: string } {
+export function parseLine(text: string): { name: string; qty: number | null; unit: string; error?: string } {
   const t = text.trim()
   const m = /^(\d+(?:\.\d+)?)\s+(.+)$/.exec(t)
   if (!m) return { name: t, qty: null, unit: '' }
@@ -34,7 +34,12 @@ export function parseLine(text: string): { name: string; qty: number | null; uni
   const [first = '', ...others] = rest.split(/\s+/)
   const tail = others.join(' ')
   const unit = tail ? toUnit(first) : null
-  return unit === null ? { name: rest, qty, unit: '' } : { name: tail, qty, unit }
+  const parsed = unit === null ? { name: rest, qty, unit: '' } : { name: tail, qty, unit }
+  // Countable things are whole: 3 lemons, never 2.5.
+  if (isCount(parsed.unit) && !Number.isInteger(qty)) {
+    return { ...parsed, error: `Whole numbers for ${parsed.unit || parsed.name}` }
+  }
+  return parsed
 }
 
 export function ShoppingList() {
@@ -113,6 +118,10 @@ export function ShoppingList() {
     e.preventDefault()
     if (!text.trim()) return
     const parsed = parseLine(text)
+    if (parsed.error) {
+      toast(parsed.error, 'clay')
+      return
+    }
     try {
       await api.shopping.add([{ name: parsed.name, qty: parsed.qty, unit: parsed.unit }])
       setText('')

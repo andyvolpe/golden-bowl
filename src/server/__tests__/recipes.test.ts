@@ -101,6 +101,7 @@ describe('cooks.finish', () => {
       }) as never,
     )
     const r = await ctx.services.cooks.finish({
+      clientId: cid(),
       recipeId: 'toast',
       servings: 2,
       confirmed: [

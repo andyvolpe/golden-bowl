@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { fmtAmt } from '@core/index'
 import type { Level, WithdrawalPlan } from '@core/index'
-import { api, newClientId } from '../api/client'
+import { api } from '../api/client'
 import { Button, Field, LevelButtons, MicroLabel, Row, Sheet, useToast } from '../components'
 import { clearCookSession, usePantry } from '../data'
 import { errorMessage, trimNumber } from '../lib/labels'
@@ -15,6 +15,8 @@ type Props = {
   recipeId: string
   title: string
   servings: number
+  /** The cook's id from its stored session. Stable across reopening, so a retry is idempotent. */
+  clientId: string
 }
 
 /** The one place a cook touches the pantry: a plan to confirm, never a silent deduction. */
@@ -26,9 +28,9 @@ export function WithdrawalSheet({ open, onClose, ...rest }: Props) {
   )
 }
 
-type LineState = { checked: boolean; amount: string; clientId: string }
+type LineState = { checked: boolean; amount: string }
 
-function Body({ onClose, recipeId, title, servings }: Omit<Props, 'open'>) {
+function Body({ onClose, recipeId, title, servings, clientId }: Omit<Props, 'open'>) {
   const navigate = useNavigate()
   const toast = useToast()
   const { reload } = usePantry()
@@ -36,7 +38,6 @@ function Body({ onClose, recipeId, title, servings }: Omit<Props, 'open'>) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [lines, setLines] = useState<Record<string, LineState>>({})
   const [levels, setLevels] = useState<Record<string, Level | null>>({})
-  const levelIds = useRef(new Map<string, string>())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,11 +49,11 @@ function Body({ onClose, recipeId, title, servings }: Omit<Props, 'open'>) {
         if (!live) return
         const next: Record<string, LineState> = {}
         for (const l of p.lines) {
-          const empty = l.manual || l.inStock <= 0
+          // The server already capped the proposal; the sheet only shows it.
+          const empty = l.manual || l.inStock <= 0 || l.suggested <= 0
           next[l.pantryItemId] = {
-            checked: l.checked && l.inStock > 0 && !l.manual,
-            amount: empty ? '' : trimNumber(Math.min(l.amount, l.inStock)),
-            clientId: newClientId(),
+            checked: l.checked && !empty,
+            amount: empty ? '' : trimNumber(l.suggested),
           }
         }
         setLines(next)
@@ -72,29 +73,32 @@ function Body({ onClose, recipeId, title, servings }: Omit<Props, 'open'>) {
     navigate(`/recipes/${encodeURIComponent(recipeId)}`, { replace: true })
   }
 
-  async function record() {
-    if (!plan || busy) return
+  /** One call for both Record and Skip. Skip sends no lines, so the cook still reaches the log. */
+  async function submit(skip: boolean) {
+    if (busy) return
+    if (!skip && !plan) return
     setBusy(true)
     setError(null)
-    const confirmed = plan.lines.flatMap((l) => {
-      const s = lines[l.pantryItemId]
-      const amount = Number(s?.amount)
-      return s && s.checked && Number.isFinite(amount) && amount > 0
-        ? [{ pantryItemId: l.pantryItemId, amount, clientId: s.clientId }]
-        : []
-    })
-    const levelChanges = plan.levelLines.flatMap((l) => {
-      const level = levels[l.pantryItemId]
-      if (!level) return []
-      let clientId = levelIds.current.get(l.pantryItemId)
-      if (!clientId) {
-        clientId = newClientId()
-        levelIds.current.set(l.pantryItemId, clientId)
-      }
-      return [{ pantryItemId: l.pantryItemId, level, clientId }]
-    })
+    // Line ids derive from the cook's id, so a retry after a lost response repeats the same ids.
+    const confirmed =
+      skip || !plan
+        ? []
+        : plan.lines.flatMap((l) => {
+            const s = lines[l.pantryItemId]
+            const amount = Number(s?.amount)
+            return s && s.checked && Number.isFinite(amount) && amount > 0
+              ? [{ pantryItemId: l.pantryItemId, amount, clientId: `${clientId}:${l.pantryItemId}` }]
+              : []
+          })
+    const levelChanges =
+      skip || !plan
+        ? []
+        : plan.levelLines.flatMap((l) => {
+            const level = levels[l.pantryItemId]
+            return level ? [{ pantryItemId: l.pantryItemId, level, clientId: `${clientId}:${l.pantryItemId}` }] : []
+          })
     try {
-      const result = await api.cooks.finish({ recipeId, servings, confirmed, levelChanges })
+      const result = await api.cooks.finish({ recipeId, servings, clientId, confirmed, levelChanges })
       reload()
       const added = result.restock.length
       toast(`Recorded ${title}${added > 0 ? `. Added ${added} to the list` : ''}`)
@@ -116,11 +120,16 @@ function Body({ onClose, recipeId, title, servings }: Omit<Props, 'open'>) {
         <p role="alert" className={`t-small ${page.error}`}>
           {loadError}
         </p>
+        {error ? (
+          <p role="alert" className={`t-small ${page.error}`}>
+            {error}
+          </p>
+        ) : null}
         <div className={page.actions} style={{ justifyContent: 'flex-end' }}>
-          <Button variant="quiet" onClick={onClose}>
+          <Button variant="quiet" onClick={onClose} disabled={busy}>
             Back to the cook
           </Button>
-          <Button variant="quiet" onClick={leave}>
+          <Button variant="quiet" onClick={() => void submit(true)} disabled={busy}>
             Skip
           </Button>
         </div>
@@ -232,10 +241,10 @@ function Body({ onClose, recipeId, title, servings }: Omit<Props, 'open'>) {
         <Button variant="quiet" onClick={onClose} disabled={busy}>
           Back to the cook
         </Button>
-        <Button variant="quiet" onClick={leave} disabled={busy}>
+        <Button variant="quiet" onClick={() => void submit(true)} disabled={busy}>
           Skip
         </Button>
-        <Button variant="accent" onClick={() => void record()} disabled={busy}>
+        <Button variant="accent" onClick={() => void submit(false)} disabled={busy}>
           Record cook
         </Button>
       </div>

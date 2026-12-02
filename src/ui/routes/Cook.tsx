@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { fmtAmt, scaleRecipe } from '@core/index'
 import type { Ingredient, Recipe } from '@core/index'
 import { api } from '../api/client'
-import { Button, QuantityCell, Sheet, useToast } from '../components'
+import { Button, QuantityCell, Sheet } from '../components'
 import {
   clearCookSession,
   readCookSession,
@@ -16,7 +16,7 @@ import {
 } from '../data'
 import type { StoredCookSession } from '../data'
 import { errorMessage } from '../lib/labels'
-import { chime, fmtClock, primeAudio, useNow, useWakeLock } from '../lib/timers'
+import { fmtClock, primeAudio, useNow, useWakeLock } from '../lib/timers'
 import page from './page.module.css'
 import styles from './Cook.module.css'
 import { WithdrawalSheet } from './WithdrawalSheet'
@@ -41,6 +41,11 @@ export function Cook() {
   const recipe = useResource(() => api.recipes.get(id), [id])
   const session = useCookSession()
   const started = useRef(false)
+
+  // A different recipe id is a fresh start, so the once-per-recipe guard resets first.
+  useEffect(() => {
+    started.current = false
+  }, [id])
 
   const data = recipe.data
   useEffect(() => {
@@ -91,7 +96,6 @@ function stepIngredients(recipe: Recipe, stepIdx: number, ordered: Recipe['steps
 
 function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSession }) {
   const navigate = useNavigate()
-  const toast = useToast()
   useWakeLock()
 
   const steps = useMemo(() => [...recipe.steps].sort((a, b) => a.position - b.position), [recipe.steps])
@@ -109,23 +113,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
   const anyRunning = Object.values(session.timerTargets).some((t) => t !== null)
   const now = useNow(anyRunning)
 
-  // A timer that has reached its target becomes finished: no target, nothing remaining.
-  useEffect(() => {
-    const due = Object.entries(session.timerTargets).filter(([, t]) => t !== null && t <= now)
-    if (due.length === 0) return
-    updateCookSession((s) => {
-      const timerTargets = { ...s.timerTargets }
-      const timerRemaining = { ...s.timerRemaining }
-      for (const [k] of due) {
-        timerTargets[k] = null
-        timerRemaining[k] = 0
-      }
-      return { ...s, timerTargets, timerRemaining }
-    })
-    chime()
-    const other = due.find(([k]) => Number(k) !== idx)
-    toast(other ? `Timer done: ${steps[Number(other[0])]?.title || `step ${Number(other[0]) + 1}`}` : 'Timer done', 'clay')
-  }, [now, session.timerTargets, idx, steps, toast])
+  // Due timers are finished, chimed, and toasted by TimerWatcher in the Shell, on any page.
 
   const remainingFor = useCallback(
     (i: number, total: number | null): number | null => {
@@ -382,6 +370,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
         recipeId={recipe.id}
         title={recipe.title}
         servings={session.servings}
+        clientId={session.clientId}
       />
     </div>
   )

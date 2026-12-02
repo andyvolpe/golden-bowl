@@ -15,14 +15,14 @@ Every tool returns a text block holding the JSON result (and the same object und
 | `recipe_gaps` | `id`, `servings?` (default the recipe servings) | `{ recipeId, servings, gaps[] }`, computed by core: per ingredient `status`, `shortfall` in the pantry unit, `unit`, `manual` |
 | `shopping_list_get` | none | Open shopping lines with `id, name, qty, unit, note` |
 | `cook_log_list` | `since?` (ISO), `limit?` | Cook log entries, newest first |
-| `pantry_add` | `name, category, location?, trackingMode?, unit?, qty?, par?, level?, packagesOnHand?, packageUnit?, packageContains?` | `{ item, adjustment, assumption }`; `assumption` is the note when a typical package size was used |
+| `pantry_add` | `name, category, location?, trackingMode?, unit?, qty?, par?, level?, packagesOnHand?, packageUnit?, packageContains?` | `{ item, adjustment, assumption }`; `assumption` is the note when a typical package size was used or a count was rounded. Giving `level` without `trackingMode` makes the item level tracked; a level item with no known package gets a default package name (`jar` for spice and condiment, else `package`) and no contents |
 | `pantry_adjust` | `item`, exactly one of `delta` / `qty` / `level`, `reason`, `note?`, `clientId?` | `{ item, adjustment, duplicate }`; a repeated `clientId` writes nothing |
 | `pantry_archive` | `item` | The archived item; ledger kept |
-| `recipe_save` | `recipe` (RecipeInput) | `{ id, url, warnings }`; `url` is `${PUBLIC_URL or URL}/recipes/${id}`, relative if neither is set. Origin defaults to `claude` |
+| `recipe_save` | `recipe` (RecipeInput) | `{ id, url, warnings }`; `url` is `${PUBLIC_URL or URL}/recipes/${id}`, relative if neither is set. Origin defaults to `claude` when omitted (an explicit `manual` or `imported` is kept) |
 | `shopping_list_add` | `items[]` of `{ name, qty?, unit?, note?, pantryItemId? }` | The resulting lines |
 | `shopping_list_clear` | `ids?` | `{ cleared }`; with no ids, clears lines marked bought |
 
-Writes generate a `mcp-<uuid>` client id unless one is given.
+Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add` always mints; `pantry_adjust` accepts `clientId`). This is deliberate: the REST transport never mints ids, but a chat tool call is never queued or replayed. Quantities for quantity-tracked items in a count-family unit must be whole, so a fractional `delta` or `qty` comes back as an `isError` result. Typed service errors (not found, bad request, conflict) come back as `isError` results carrying the message. Any negative adjustment that lands an item at or below par adds its shopping line, whatever the reason.
 
 ## Resources
 
@@ -36,7 +36,7 @@ Writes generate a `mcp-<uuid>` client id unless one is given.
 
 ## Transport
 
-Streamable HTTP, stateless: a fresh `McpServer` and `WebStandardStreamableHTTPServerTransport` per request (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). Bearer token from `MCP_TOKEN`, compared timing safe; missing or wrong gives 401 with `WWW-Authenticate: Bearer`. `GET` and `DELETE` give 405. Tool calls must finish inside Netlify's 60 second limit.
+Streamable HTTP, stateless: a fresh `McpServer` and `WebStandardStreamableHTTPServerTransport` per request (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). Bearer token from `MCP_TOKEN`, compared timing safe; missing or wrong gives 401 with `WWW-Authenticate: Bearer`. Any method other than `POST` (`GET`, `DELETE`) gives 405 with `Allow: POST`, checked before the bearer so it is the same with or without a token. Tool calls must finish inside Netlify's 60 second limit.
 
 ## Connecting
 

@@ -14,3 +14,4 @@ export function createServices(db: Db) {
 }
 export type Services = ReturnType<typeof createServices>
 export * from './session'
+export * from './errors'

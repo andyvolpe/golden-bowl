@@ -47,6 +47,23 @@
   justify-self: end;
 }
 
+.qtyCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* Par is a wide screen detail; the narrow row has no room for a second line. */
+.par {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .par {
+    display: block;
+  }
+}
+
 @media (max-width: 639px) {
   .row,
   .rowLevel {
@@ -61,7 +78,7 @@
   .row .statusCell,
   .rowLevel .statusCell { grid-area: status; }
   .row .qtyCell,
-  .rowLevel .qtyCell { grid-area: qty; text-align: left; }
+  .rowLevel .qtyCell { grid-area: qty; align-items: flex-start; }
   .row .control,
   .rowLevel .control { grid-area: control; }
   .rowLevel .control { grid-column: 1 / -1; justify-self: start; }

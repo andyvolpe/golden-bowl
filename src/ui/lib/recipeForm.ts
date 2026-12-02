@@ -4,7 +4,7 @@
  * blank lines, with an optional "# Title" first line and an optional "timer: 25 min" line.
  * Pure string work; the server validates the result.
  */
-import { UNIT_FAMILIES, fmtAmt, normalizeUnit } from '@core/index'
+import { UNIT_FAMILIES, normalizeUnit } from '@core/index'
 import type { Ingredient, Recipe, Step } from '@core/index'
 
 const ALIASES: Record<string, string> = {
@@ -85,6 +85,30 @@ export function parseAmountText(s: string): number | null {
   return total
 }
 
+/** The shortest plain decimal that reads back as exactly this number. */
+function rawNumber(n: number): string {
+  const s = String(n)
+  return /e/i.test(s) ? n.toFixed(12).replace(/\.?0+$/, '') : s
+}
+
+/**
+ * An amount as text that parses back to the same number. A fraction glyph is used only when
+ * reading it back gives exactly the stored value; otherwise the plain decimal is written.
+ */
+export function amountToText(amount: number): string {
+  const whole = Math.floor(amount)
+  const frac = amount - whole
+  if (frac > 0) {
+    for (const [glyph, value] of Object.entries(FRACTIONS)) {
+      if (Math.abs(frac - value) > 1e-9) continue
+      const text = whole > 0 ? `${whole}${glyph}` : glyph
+      if (parseAmountText(text) === amount) return text
+    }
+  }
+  const plain = rawNumber(amount)
+  return parseAmountText(plain) === amount ? plain : String(amount)
+}
+
 export function ingredientsToText(ingredients: Ingredient[]): string {
   const lines: string[] = []
   let group = ''
@@ -94,8 +118,8 @@ export function ingredientsToText(ingredients: Ingredient[]): string {
       group = ing.group
       lines.push(`## ${group}`.trimEnd())
     }
-    // fmtAmt already appends the unit, so the line reads "amount unit name".
-    const amount = ing.amount === null ? '' : fmtAmt(ing.amount, ing.unit)
+    // "amount unit name", with the stored number and unit, so parsing the text gives them back.
+    const amount = ing.amount === null ? '' : [amountToText(ing.amount), ing.unit].filter(Boolean).join(' ')
     const head = ing.amount === null ? ing.name : `${amount} ${ing.name}`
     let line = head
     if (ing.note) line += ` (${ing.note})`

@@ -26,11 +26,12 @@ export type HandlerDeps = {
 export function createHandler(deps: HandlerDeps) {
   const token = () => (typeof deps.token === 'function' ? deps.token() : deps.token)
   return async (req: Request): Promise<Response> => {
-    if (!checkBearer(req.headers.get('authorization'), token())) {
-      return json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer' })
-    }
+    // Method first: a GET or DELETE is 405 whether or not it carries a bearer.
     if (req.method !== 'POST') {
       return json({ error: 'method not allowed' }, 405, { allow: 'POST' })
+    }
+    if (!checkBearer(req.headers.get('authorization'), token())) {
+      return json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer' })
     }
 
     const run = async (services: Services): Promise<Response> => {

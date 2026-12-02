@@ -325,6 +325,8 @@ export const WithdrawalLine = z.object({
   /** Converted to the pantry unit, before capping. */
   amount: z.number(),
   capped: z.boolean(),
+  /** The amount to propose: `amount` capped at `inStock`, 0 when manual. Confirm from this, never from `amount`. */
+  suggested: z.number(),
   inStock: z.number(),
   checked: z.boolean(),
   mode: z.literal('quantity'),

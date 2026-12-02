@@ -77,8 +77,13 @@ export function lookupPackage(
   return { unit: entry.unit, contains }
 }
 
-export function packageDefaultsFor(category: PantryCategory): { trackingMode: TrackingMode } {
-  return { trackingMode: category === 'spice' || category === 'condiment' ? 'level' : 'quantity' }
+/** Default tracking mode and, for a level item with no known package, the package name to use. */
+export function packageDefaultsFor(category: PantryCategory): {
+  trackingMode: TrackingMode
+  packageUnit: string
+} {
+  const level = category === 'spice' || category === 'condiment'
+  return { trackingMode: level ? 'level' : 'quantity', packageUnit: level ? 'jar' : 'package' }
 }
 
 export const LEVEL_VALUES: Record<Level, number> = { full: 1, half: 0.5, low: 0.25, out: 0 }

@@ -8,12 +8,13 @@ import {
   Reason,
   RecipeCategory,
   RecipeInput,
+  RecipeOrigin,
   ShoppingLineInput,
   TrackingMode,
   levelFromQty,
   status,
 } from '../../src/core/index'
-import type { Services } from '../../src/server/services/index'
+import { NotFound, type Services } from '../../src/server/services/index'
 
 type ToolResult = {
   content: { type: 'text'; text: string }[]
@@ -129,7 +130,7 @@ export function createMcpServer(services: Services): McpServer {
     },
     guard(async (a: { id: string }) => {
       const r = await services.recipes.get(a.id)
-      if (!r) throw new Error(`Recipe not found: ${a.id}`)
+      if (!r) throw new NotFound(`Recipe not found: ${a.id}`)
       return r
     }),
   )
@@ -145,13 +146,7 @@ export function createMcpServer(services: Services): McpServer {
       },
     },
     guard(async (a: { id: string; servings?: number }) => {
-      let servings = a.servings
-      if (servings === undefined) {
-        const r = await services.recipes.get(a.id)
-        if (!r) throw new Error(`Recipe not found: ${a.id}`)
-        servings = r.servings
-      }
-      return { recipeId: a.id, servings, gaps: await services.recipes.gaps(a.id, servings) }
+      return services.recipes.gapReport(a.id, a.servings)
     }),
   )
 
@@ -173,10 +168,7 @@ export function createMcpServer(services: Services): McpServer {
         limit: z.number().int().positive().max(200).optional().describe('Maximum entries.'),
       },
     },
-    guard(async (a: { since?: string; limit?: number }) => {
-      if (a.since && Number.isNaN(new Date(a.since).getTime())) throw new Error(`Invalid since date: ${a.since}`)
-      return services.cooks.list(a)
-    }),
+    guard(async (a: { since?: string; limit?: number }) => services.cooks.list(a)),
   )
 
   // ------------------------------------------------------------------ write tools
@@ -261,9 +253,12 @@ export function createMcpServer(services: Services): McpServer {
     {
       description:
         'Create or update a recipe by id, replacing its ingredients and steps. Returns the id, a link and any warnings, such as volume units in a baking recipe, which should be grams. Link ingredients to pantry items with pantryItemId where one exists.',
-      inputSchema: { recipe: RecipeInput },
+      inputSchema: {
+        // origin has no default here, so an omitted one becomes 'claude' in the handler below.
+        recipe: RecipeInput.extend({ origin: RecipeOrigin.optional() }),
+      },
     },
-    guard(async (a: { recipe: RecipeInput }) => {
+    guard(async (a: { recipe: Omit<RecipeInput, 'origin'> & { origin?: RecipeOrigin } }) => {
       const { recipe, warnings } = await services.recipes.save({ ...a.recipe, origin: a.recipe.origin ?? 'claude' })
       return { id: recipe.id, url: `${publicBase()}/recipes/${recipe.id}`, warnings }
     }),
@@ -297,7 +292,7 @@ export function createMcpServer(services: Services): McpServer {
     async (uri, vars) => {
       const id = String(Array.isArray(vars.id) ? vars.id[0] : vars.id)
       const md = await services.recipes.markdown(id)
-      if (md === null) throw new Error(`Recipe not found: ${id}`)
+      if (md === null) throw new NotFound(`Recipe not found: ${id}`)
       return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: md }] }
     },
   )

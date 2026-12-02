@@ -32,6 +32,18 @@ export function isCount(unit: string): boolean {
   return family(unit) === 'count'
 }
 
+/** True for the count family, including the bare countable unit (empty string). */
+export function isCountUnit(unit: string): boolean {
+  return isCount(unit)
+}
+
+/** Countable units are whole (invariant 4). Throws for a fractional quantity in a count-family unit. */
+export function assertWhole(qty: number, unit: string): void {
+  if (isCountUnit(unit) && Math.abs(qty - Math.round(qty)) > 1e-9) {
+    throw new Error(`${qty} ${unit}`.trim() + ' is not a whole count; countable units are whole')
+  }
+}
+
 /**
  * Convert within a family. Count units convert only to themselves, except dozen
  * which is 12 bare units and back. Anything else returns null; no density is guessed.
@@ -150,7 +162,7 @@ export function fmtQty(qty: number, unit: string): string {
   let places = 2
   if (unit === 'g' || unit === 'ml') places = 0
   else if (unit === 'oz' || unit === 'lb' || unit === 'fl oz' || unit === 'pinch') places = 1
-  else if (isCount(unit)) places = Number.isInteger(qty) ? 0 : 2
+  else if (isCountUnit(unit)) places = 0
   const n = qty.toFixed(places)
   return unit === '' ? n : `${n} ${unit}`
 }

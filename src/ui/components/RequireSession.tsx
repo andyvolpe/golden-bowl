@@ -1,35 +1,45 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { api } from '../api/client'
+import { UNAUTHORIZED_EVENT, api } from '../api/client'
+import { setSessionUnverified } from '../data/session'
 
 /**
- * Checks the session cookie once on load. On false, redirects to /sign-in and remembers the
- * intended route in location state. Renders nothing until the check answers.
+ * Checks the session cookie once on load. Only a real 401 goes to /sign-in, remembering the
+ * intended route. A network failure lets the app render from its saved copy and marks the
+ * session unverified. Any later 401 from an API call also lands on /sign-in, once.
  */
 export function RequireSession({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<'checking' | 'ok' | 'error'>('checking')
+  const [ready, setReady] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
+  const redirected = useRef(false)
+  const where = useRef(location.pathname + location.search)
+  where.current = location.pathname + location.search
 
   useEffect(() => {
+    const toSignIn = () => {
+      if (redirected.current) return
+      redirected.current = true
+      navigate('/sign-in', { replace: true, state: { from: where.current } })
+    }
     let live = true
-    api.session
-      .check()
-      .then((ok) => {
-        if (!live) return
-        if (ok) setState('ok')
-        else navigate('/sign-in', { replace: true, state: { from: location.pathname + location.search } })
-      })
-      .catch(() => live && setState('error'))
+    window.addEventListener(UNAUTHORIZED_EVENT, toSignIn)
+    api.session.check().then((result) => {
+      if (!live) return
+      if (result === 'unauthorized') toSignIn()
+      else {
+        setSessionUnverified(result === 'unreachable')
+        setReady(true)
+      }
+    })
     return () => {
       live = false
+      window.removeEventListener(UNAUTHORIZED_EVENT, toSignIn)
     }
     // One check per page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (state === 'ok') return <>{children}</>
-  if (state === 'error') return <p className="t-small" style={{ padding: 'var(--s-5)' }}>Could not reach the server. Reload to try again.</p>
-  return null
+  return ready ? <>{children}</> : null
 }

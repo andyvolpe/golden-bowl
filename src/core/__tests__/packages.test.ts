@@ -34,6 +34,9 @@ describe('tracking defaults and levels', () => {
     expect(packageDefaultsFor('spice').trackingMode).toBe('level')
     expect(packageDefaultsFor('condiment').trackingMode).toBe('level')
     expect(packageDefaultsFor('meat').trackingMode).toBe('quantity')
+    expect(packageDefaultsFor('spice').packageUnit).toBe('jar')
+    expect(packageDefaultsFor('condiment').packageUnit).toBe('jar')
+    expect(packageDefaultsFor('other').packageUnit).toBe('package')
   })
   it('maps levels to quantities and back', () => {
     expect(LEVEL_VALUES).toEqual({ full: 1, half: 0.5, low: 0.25, out: 0 })

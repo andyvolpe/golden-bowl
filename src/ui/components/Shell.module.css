@@ -3,6 +3,8 @@
   --page-width: 46rem;
   --gutter: var(--s-5);
   --nav-height: 56px;
+  /* Inputs under 16px make iOS Safari zoom the page on focus. Coarse pointers use this size. */
+  --field-touch-size: 16px;
 }
 
 .shell {
@@ -64,7 +66,12 @@
   transition: color var(--dur-fast) ease-out;
 }
 
-.link:hover .linkIcon,
+@media (hover: hover) {
+  .link:hover .linkIcon {
+    color: var(--brass);
+  }
+}
+
 .active .linkIcon {
   color: var(--brass);
 }

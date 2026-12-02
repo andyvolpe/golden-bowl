@@ -9,10 +9,12 @@ import {
   RecipeInput,
   ShoppingLineInput,
   TrackingMode,
-  buildWithdrawalPlan,
 } from '@core/index'
 import type { Db } from '@server/db/client'
 import {
+  BadRequest,
+  Conflict,
+  NotFound,
   type Services,
   checkPassphrase,
   clearSessionCookie,
@@ -47,9 +49,11 @@ const PantryAddBody = PantryItemInput.omit({ trackingMode: true }).extend({
   trackingMode: TrackingMode.optional(),
   clientId: z.string().min(1),
 })
-const PantryPatchBody = PantryItemPatch.extend({ clientId: z.string().min(1).optional() })
+const PantryPatchBody = PantryItemPatch.extend({ clientId: z.string().min(1) })
 const ShoppingAddBody = z.object({ lines: z.array(ShoppingLineInput) })
-const BoughtBody = z.object({ restock: z.boolean().optional(), clientId: z.string().optional() })
+const BoughtBody = z
+  .object({ restock: z.boolean().optional(), clientId: z.string().min(1).optional() })
+  .refine((b) => !b.restock || b.clientId, { message: 'clientId is required when restock is true', path: ['clientId'] })
 const ClearBody = z.object({ ids: z.array(z.string()).optional() })
 const RecipePutBody = RecipeInput.extend({ id: z.string().optional() })
 
@@ -102,7 +106,7 @@ async function route(
     }
     if (n === 2 && m === 'PATCH') {
       const { clientId, ...patch } = await parseJson(req, PantryPatchBody)
-      return json(await s.pantry.update(b!, patch, { clientId: clientId ?? crypto.randomUUID(), source: 'ui' }))
+      return json(await s.pantry.update(b!, patch, { clientId, source: 'ui' }))
     }
     if (n === 3 && b && c === 'archive' && m === 'POST') return json(await s.pantry.archive(b))
     if (n === 3 && b && c === 'history' && m === 'GET') {
@@ -137,20 +141,14 @@ async function route(
       return (await s.recipes.delete(b!)) ? json({ ok: true }) : error(404, `Recipe not found: ${b}`)
     }
     if (n === 3 && b && c === 'gaps' && m === 'GET') {
-      const servings = query(url, 'servings', posInt)
-      if (!servings) throw new HttpError(400, 'servings is required')
-      return json(await s.recipes.gaps(b, servings))
+      return json(await s.recipes.gaps(b, query(url, 'servings', posInt)))
     }
     if (n === 3 && b && c === 'markdown' && m === 'GET') {
       const md = await s.recipes.markdown(b)
       return md === null ? error(404, `Recipe not found: ${b}`) : text(md, 'text/markdown; charset=utf-8')
     }
     if (n === 3 && b && c === 'plan' && m === 'GET') {
-      const servings = query(url, 'servings', posInt)
-      if (!servings) throw new HttpError(400, 'servings is required')
-      const recipe = await s.recipes.get(b)
-      if (!recipe) return error(404, `Recipe not found: ${b}`)
-      return json(buildWithdrawalPlan(recipe, await s.pantry.list(), servings))
+      return json(await s.recipes.plan(b, query(url, 'servings', posInt)))
     }
   }
 
@@ -192,6 +190,10 @@ function failure(e: unknown): Response {
     return json(e.details ? { error: e.message, issues: e.details } : { error: e.message }, e.status)
   }
   if (e instanceof z.ZodError) return json({ error: 'Invalid request', issues: e.issues }, 400)
+  if (e instanceof NotFound) return error(404, e.message)
+  if (e instanceof Conflict) return error(409, e.message)
+  if (e instanceof BadRequest) return error(400, e.message)
+  // Regex fallback for untyped errors, kept for one release. Prefer the typed classes.
   const msg = e instanceof Error ? e.message : ''
   if (/not found/i.test(msg)) return error(404, msg)
   if (/already exists/i.test(msg)) return error(409, msg)

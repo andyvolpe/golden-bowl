@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
 import { CookSession } from '@core/index'
+import { newClientId } from '../api/client'
 
 const KEY = 'gb.cook'
 
@@ -11,6 +12,8 @@ const KEY = 'gb.cook'
  */
 const Stored = CookSession.extend({
   timerRemaining: z.record(z.string(), z.number()).default({}),
+  /** The cook's own idempotency key, minted when it starts and never changed after. */
+  clientId: z.string().min(1).default(() => newClientId()),
 })
 export type StoredCookSession = z.infer<typeof Stored>
 
@@ -74,6 +77,7 @@ export function startCookSession(recipeId: string, servings: number): StoredCook
     timerTargets: {},
     timerRemaining: {},
     startedAt: Date.now(),
+    clientId: newClientId(),
   }
   writeCookSession(session)
   return session

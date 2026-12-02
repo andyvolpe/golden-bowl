@@ -1,4 +1,4 @@
-import { desc, gte, isNull } from 'drizzle-orm'
+import { desc, eq, gte, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   type CookLogEntry,
@@ -8,12 +8,15 @@ import {
   restockLines,
 } from '@core/index'
 import type { Db } from '../db/client'
-import { cookLog, pantryItems } from '../db/schema'
+import { cookLog, pantryAdjustments, pantryItems } from '../db/schema'
+import { BadRequest, NotFound } from './errors'
 import { type AdjustResult, applyAdjustment } from './pantry'
 import { loadRecipe } from './recipes'
-import { iso, toPantryItem, upsertAutoLine } from './shared'
+import { iso, toAdjustment, toPantryItem } from './shared'
 
 const FinishInput = z.object({
+  /** Client-generated, unique per cook: finishing twice with it records one cook. */
+  clientId: z.string().min(1),
   recipeId: z.string(),
   servings: z.number().int().positive(),
   confirmed: z
@@ -46,21 +49,60 @@ export function createCooksService(db: Db) {
       const input = FinishInput.parse(raw)
       return db.transaction(async (t) => {
         const tx = t as unknown as Db
+
+        // Replay: same client id returns the recorded cook and writes nothing.
+        const [prior] = await tx.select().from(cookLog).where(eq(cookLog.clientId, input.clientId))
+        if (prior) {
+          const rows = await tx
+            .select()
+            .from(pantryAdjustments)
+            .where(eq(pantryAdjustments.cookLogId, prior.id))
+            .orderBy(pantryAdjustments.id)
+          const adjustments: AdjustResult[] = []
+          for (const r of rows) {
+            const [it] = await tx.select().from(pantryItems).where(eq(pantryItems.id, r.pantryItemId))
+            adjustments.push({ item: toPantryItem(it!), adjustment: toAdjustment(r), duplicate: true })
+          }
+          return { cook: toEntry(prior), adjustments, restock: [] }
+        }
+
         const recipe = await loadRecipe(tx, input.recipeId)
-        if (!recipe) throw new Error(`Recipe not found: ${input.recipeId}`)
+        if (!recipe) throw new NotFound(`Recipe not found: ${input.recipeId}`)
         const itemRows = await tx.select().from(pantryItems).where(isNull(pantryItems.archivedAt))
         const items = itemRows.map(toPantryItem)
         const plan = buildWithdrawalPlan(recipe, items, input.servings)
 
+        // The client confirms against the plan; it never widens it.
+        const planned = new Map(plan.lines.map((l) => [l.pantryItemId, l]))
+        for (const c of input.confirmed) {
+          if (!planned.has(c.pantryItemId)) {
+            throw new BadRequest(`${c.pantryItemId} is not a quantity line of this cook's plan`)
+          }
+        }
+        const levelIds = new Set(plan.levelLines.map((l) => l.pantryItemId))
+        for (const l of input.levelChanges) {
+          if (!levelIds.has(l.pantryItemId)) {
+            throw new BadRequest(`${l.pantryItemId} is not a level line of this cook's plan`)
+          }
+        }
+
         const [log] = await tx
           .insert(cookLog)
-          .values({ recipeId: recipe.id, title: recipe.title, servings: input.servings })
+          .values({
+            recipeId: recipe.id,
+            title: recipe.title,
+            servings: input.servings,
+            clientId: input.clientId,
+          })
           .returning()
         const cook = toEntry(log!)
 
         const adjustments: AdjustResult[] = []
         const applied: { pantryItemId: string; amount: number }[] = []
         for (const c of input.confirmed) {
+          const amount = Math.min(c.amount, planned.get(c.pantryItemId)!.inStock)
+          if (amount <= 0) continue
+          // applyAdjustment writes the Running low shopping line when this draws the item to par.
           const res = await applyAdjustment(
             tx,
             {
@@ -68,7 +110,7 @@ export function createCooksService(db: Db) {
               clientId: c.clientId,
               reason: 'cooked',
               source: 'ui',
-              delta: -c.amount,
+              delta: -amount,
             },
             { cookLogId: cook.id },
           )
@@ -91,16 +133,13 @@ export function createCooksService(db: Db) {
           )
         }
 
-        const restock = restockLines(plan, applied, items)
-        for (const r of restock) {
-          await upsertAutoLine(tx, { id: r.pantryItemId, name: r.name }, r.note)
-        }
-        return { cook, adjustments, restock }
+        return { cook, adjustments, restock: restockLines(plan, applied, items) }
       })
     },
 
     async list(opts: { since?: Date | string; limit?: number } = {}): Promise<CookLogEntry[]> {
       const since = opts.since ? new Date(opts.since) : null
+      if (since && Number.isNaN(since.getTime())) throw new BadRequest(`Invalid since date: ${String(opts.since)}`)
       const rows = await db
         .select()
         .from(cookLog)

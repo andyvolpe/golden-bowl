@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { PantryCategory, fmtQty, levelFromQty, lookupPackage } from '@core/index'
-import type { Adjustment, Location, PantryItem, TrackingMode } from '@core/index'
-import { api } from '../api/client'
+import { PantryCategory, fmtQty, isCount, levelFromQty, lookupPackage, roundUnit } from '@core/index'
+import type { Adjustment, Level, Location, PantryItem, TrackingMode } from '@core/index'
+import { api, newClientId } from '../api/client'
 import type { PantryPatch } from '../api/client'
 import {
   Button,
@@ -20,8 +20,9 @@ import {
   StatusMarker,
   useToast,
 } from '../components'
-import { submitAdjustment, usePantry, useResource } from '../data'
-import { LOCATIONS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
+import { submitAdjustment, useAckCount, usePantry, useResource } from '../data'
+import { useQueue } from '../data/queue'
+import { LOCATIONS, UNITS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
 import { relativeTime } from '../lib/time'
 import page from './page.module.css'
 import styles from './PantryDetail.module.css'
@@ -30,11 +31,21 @@ export function PantryDetail() {
   const { id = '' } = useParams()
   const { items, loading, adjust } = usePantry()
   const navigate = useNavigate()
-  const toast = useToast()
   const item = items.find((i) => i.id === id)
   const history = useResource(() => api.pantry.history(id), [id])
+  const queue = useQueue()
   const [editing, setEditing] = useState(false)
   const [archiving, setArchiving] = useState(false)
+
+  // History only changes once the queue is acked, so refetch then, not on the tap.
+  const acks = useAckCount()
+  const seenAcks = useRef(acks)
+  const refetchHistory = history.refetch
+  useEffect(() => {
+    if (acks === seenAcks.current) return
+    seenAcks.current = acks
+    refetchHistory()
+  }, [acks, refetchHistory])
 
   if (!item) {
     return loading ? null : (
@@ -46,8 +57,21 @@ export function PantryDetail() {
   }
 
   const run = async (req: Parameters<typeof adjust>[1]) => {
-    const ok = await adjust(item.id, req)
-    if (ok) history.refetch()
+    await adjust(item.id, req)
+  }
+
+  // The level after each row, worked back from today's quantity. Only trustworthy when nothing
+  // for this item is still waiting; until the ack refetch lands, rows fall back to plain words.
+  const settled = !queue.entries.some(
+    (e) => e.input.pantryItemId === item.id && (e.state === 'pending' || e.state === 'sent'),
+  )
+  const levelAfter = new Map<number, Level>()
+  if (item.trackingMode === 'level' && settled) {
+    let qty = item.qty
+    for (const row of history.data ?? []) {
+      levelAfter.set(row.id, levelFromQty(qty))
+      qty -= row.delta
+    }
   }
 
   return (
@@ -57,7 +81,12 @@ export function PantryDetail() {
         <span>{words(item.category)}</span>
         <span>{words(item.location)}</span>
         <StatusMarker status={itemStatus(item)} />
-        <QuantityCell>{quantityText(item)}</QuantityCell>
+        <span className={styles.qtyStack}>
+          <QuantityCell>{quantityText(item)}</QuantityCell>
+          {item.trackingMode === 'quantity' && item.par > 0 ? (
+            <span className={`t-micro ${page.meta}`}>par {fmtQty(item.par, item.unit)}</span>
+          ) : null}
+        </span>
       </div>
 
       <section className={page.section} aria-labelledby="adjust-h">
@@ -107,10 +136,8 @@ export function PantryDetail() {
             key={row.id}
             row={row}
             item={item}
-            onUndone={async () => {
-              history.refetch()
-              toast('Undone')
-            }}
+            isLevel={item.trackingMode === 'level'}
+            levelAfter={levelAfter.get(row.id) ?? null}
           />
         ))}
       </section>
@@ -153,18 +180,53 @@ function QuantityAdjust({
   const assumptionNote =
     assumed && item.packageUnit ? `assumed ${item.packageContains} ${item.unit} ${item.packageUnit}`.replace('  ', ' ') : undefined
   const exactNumber = Number(exact)
-  const exactValid = exact.trim() !== '' && Number.isFinite(exactNumber) && exactNumber >= 0
+  const exactNumeric = exact.trim() !== '' && Number.isFinite(exactNumber) && exactNumber >= 0
+  const exactFraction = exactNumeric && isCount(item.unit) && !Number.isInteger(exactNumber)
+  const exactValid = exactNumeric && !exactFraction
+
+  // Restock chips: a whole, half, or quarter of the package, shown only when its size is known.
+  // A countable item skips any fraction that would not come out whole.
+  const pkgSize = item.packageContains !== null && item.packageContains > 0 ? item.packageContains : null
+  const pkgWord = item.packageUnit || 'package'
+  const restocks =
+    pkgSize === null
+      ? []
+      : [
+          { chip: '+1 package', glyph: '1', of: 1 },
+          { chip: '+½ package', glyph: '½', of: 0.5 },
+          { chip: '+¼ package', glyph: '¼', of: 0.25 },
+        ]
+          .map((r) => ({ ...r, delta: roundUnit(pkgSize * r.of, item.unit), raw: pkgSize * r.of }))
+          .filter((r) => r.delta > 0 && (!isCount(item.unit) || Number.isInteger(r.raw)))
 
   return (
     <>
       <div className={styles.stepperRow}>
         <Stepper
+          itemName={item.name}
           value={fmtQty(item.qty, item.unit)}
           disableLess={item.qty <= 0}
           onLess={() => void run({ delta: -Math.min(step, item.qty), reason: 'used' })}
           onMore={() => void run({ delta: step, reason: 'restocked' })}
         />
       </div>
+      {restocks.length > 0 ? (
+        <div>
+          <MicroLabel className={page.meta}>Restock</MicroLabel>
+          <div className={styles.restock} role="group" aria-label="Restock">
+            {restocks.map((r) => (
+              <Chip
+                key={r.glyph}
+                onClick={() =>
+                  void run({ delta: r.delta, reason: 'restocked', note: `restocked ${r.glyph} ${pkgWord}` })
+                }
+              >
+                {r.chip}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div>
         <MicroLabel className={page.meta}>How much is left</MicroLabel>
         <div style={{ marginTop: 'var(--s-3)' }}>
@@ -195,7 +257,8 @@ function QuantityAdjust({
           inputMode="decimal"
           autoComplete="off"
           value={exact}
-          hint={item.unit ? `In ${item.unit}` : undefined}
+          hint={exactFraction ? `Whole numbers for ${item.unit || 'items'}` : item.unit ? `In ${item.unit}` : undefined}
+          aria-invalid={exactFraction || undefined}
           onChange={(e) => setExact(e.target.value)}
         />
         <Button type="submit" variant="primary" disabled={!exactValid}>
@@ -214,24 +277,34 @@ const REASON_TONE = {
   initial: 'neutral',
 } as const
 
+const SOURCE_WORD = { ui: 'in app', mcp: 'via Claude', seed: 'seed' } as const
+
+const MINUS = '\u2212'
+
 function HistoryRow({
   row,
   item,
-  onUndone,
+  isLevel,
+  levelAfter,
 }: {
   row: Adjustment
   item: PantryItem
-  onUndone: () => Promise<void>
+  isLevel: boolean
+  /** For a level item, the level this row left it at. Null while that cannot be known. */
+  levelAfter: Level | null
 }) {
   const { upsert } = usePantry()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [undone, setUndone] = useState(false)
   const now = useMemo(() => new Date(), [])
   const positive = row.delta > 0
-  const source = row.source === 'mcp' ? 'via Claude' : row.source === 'seed' ? 'seed' : ''
+  const source = SOURCE_WORD[row.source] ?? ''
 
   async function undo() {
+    // One press per row: a second would undo the undo.
     setBusy(true)
+    setUndone(true)
     try {
       const result = await submitAdjustment(
         item.id,
@@ -239,13 +312,21 @@ function HistoryRow({
         item.qty,
       )
       upsert(result.item)
-      await onUndone()
     } catch (e) {
+      setUndone(false)
       toast(errorMessage(e), 'clay')
     } finally {
       setBusy(false)
     }
   }
+
+  const amount = isLevel
+    ? levelAfter
+      ? `set to ${levelAfter}`
+      : 'level changed'
+    : row.delta === 0
+      ? fmtQty(0, row.unit)
+      : `${positive ? '+' : MINUS}${fmtQty(Math.abs(row.delta), row.unit)}`
 
   return (
     <Row className={styles.history}>
@@ -257,15 +338,17 @@ function HistoryRow({
         {source ? <span className={`t-micro ${page.meta}`}>{source}</span> : null}
         {row.note ? <span className={`t-small ${styles.note}`}>{row.note}</span> : null}
       </div>
-      <QuantityCell tone={positive ? 'brass' : 'ink'} className={styles.delta}>
-        {row.delta === 0 ? fmtQty(0, row.unit) : `${positive ? '+' : '-'}${fmtQty(Math.abs(row.delta), row.unit)}`}
+      <QuantityCell tone={positive && !isLevel ? 'brass' : 'ink'} className={styles.delta}>
+        {amount}
       </QuantityCell>
       <span className={styles.undo}>
-        {row.delta !== 0 ? (
+        {row.delta === 0 ? null : undone ? (
+          <span className={`t-micro ${page.meta}`}>Undone</span>
+        ) : (
           <Button variant="quiet" onClick={() => void undo()} disabled={busy}>
             Undo
           </Button>
-        ) : null}
+        )}
       </span>
     </Row>
   )
@@ -336,12 +419,14 @@ function EditSheet({
   const [packageUnit, setPackageUnit] = useState(item.packageUnit ?? '')
   const [packageContains, setPackageContains] = useState(item.packageContains === null ? '' : String(item.packageContains))
   const [mode, setMode] = useState<TrackingMode>(item.trackingMode)
+  const [unit, setUnit] = useState(item.unit || 'g')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const patch: PantryPatch = {}
+    const patch: PantryPatch = { clientId: newClientId() }
+    const switchingToQuantity = item.trackingMode === 'level' && mode === 'quantity'
     if (name.trim() && name.trim() !== item.name) patch.name = name.trim()
     const parN = Number(par)
     if (par.trim() !== '' && Number.isFinite(parN) && parN >= 0 && parN !== item.par) patch.par = parN
@@ -351,7 +436,8 @@ function EditSheet({
     const pc = packageContains.trim() === '' ? null : Number(packageContains)
     if (pc !== item.packageContains && (pc === null || (Number.isFinite(pc) && pc > 0))) patch.packageContains = pc
     if (mode !== item.trackingMode) patch.trackingMode = mode
-    if (Object.keys(patch).length === 0) {
+    if (switchingToQuantity) patch.unit = unit
+    if (Object.keys(patch).length === 1) {
       onClose()
       return
     }
@@ -409,6 +495,15 @@ function EditSheet({
             ))}
           </div>
         </div>
+        {item.trackingMode === 'level' && mode === 'quantity' ? (
+          <Field as="select" label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
+            {UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u === '' ? 'count' : u}
+              </option>
+            ))}
+          </Field>
+        ) : null}
         {error ? (
           <p role="alert" className={`t-small ${page.error}`}>
             {error}

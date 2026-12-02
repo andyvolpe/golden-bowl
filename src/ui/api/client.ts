@@ -40,6 +40,8 @@ export type AdjustResult = { item: PantryItem; adjustment: Adjustment; duplicate
 export type FinishCookInput = {
   recipeId: string
   servings: number
+  /** The cook's own id; the server is idempotent on it, so a retry never records twice. */
+  clientId: string
   confirmed?: { pantryItemId: string; amount: number; clientId: string }[]
   levelChanges?: { pantryItemId: string; level: 'full' | 'half' | 'low' | 'out'; clientId: string }[]
 }
@@ -58,7 +60,11 @@ export type PantryPatch = Partial<
     PantryItem,
     'name' | 'par' | 'category' | 'location' | 'tags' | 'packageUnit' | 'packageContains' | 'trackingMode'
   >
->
+> & {
+  /** The unit to adopt when switching a level item to quantity tracking. */
+  unit?: string
+  clientId: string
+}
 
 function qs(params: Record<string, string | number | boolean | undefined>): string {
   const u = new URLSearchParams()
@@ -66,6 +72,9 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
   const s = u.toString()
   return s ? `?${s}` : ''
 }
+
+/** Fired once per page when any call after sign-in comes back 401. RequireSession listens. */
+export const UNAUTHORIZED_EVENT = 'gb:unauthorized'
 
 async function raw(method: string, path: string, body?: unknown): Promise<Response> {
   const res = await fetch(`/api/${path}`, {
@@ -75,6 +84,8 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!res.ok) {
+    // The session endpoint answers 401 on purpose (a wrong passphrase, a missing cookie).
+    if (res.status === 401 && path !== 'session') window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     let message = res.statusText || `Request failed (${res.status})`
     let issues: unknown
     try {
@@ -99,14 +110,17 @@ export const api = {
   session: {
     signIn: (passphrase: string) => call<{ ok: true }>('POST', 'session', { passphrase }),
     signOut: () => call<{ ok: true }>('DELETE', 'session'),
-    /** True when the cookie is valid; false on 401. Other failures throw. */
-    async check(): Promise<boolean> {
+    /**
+     * 'ok' when the cookie is valid, 'unauthorized' on a real 401, 'unreachable' for anything
+     * else (no network, a server error). Only 'unauthorized' sends the owner to sign-in.
+     */
+    async check(): Promise<'ok' | 'unauthorized' | 'unreachable'> {
       try {
         await raw('GET', 'session')
-        return true
+        return 'ok'
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return false
-        throw e
+        if (e instanceof ApiError && e.status === 401) return 'unauthorized'
+        return 'unreachable'
       }
     },
   },
@@ -129,7 +143,6 @@ export const api = {
     list: (opts: PantryListOptions = {}) => call<PantryItem[]>('GET', `pantry${qs(opts)}`),
     get: (itemId: string) => call<PantryItem>('GET', `pantry/${id(itemId)}`),
     add: (item: PantryAddBody) => call<AdjustResult>('POST', 'pantry', item),
-    /** The server answers 501 until the pantry service gains an update function. */
     update: (itemId: string, patch: PantryPatch) => call<PantryItem>('PATCH', `pantry/${id(itemId)}`, patch),
     archive: (itemId: string) => call<PantryItem>('POST', `pantry/${id(itemId)}/archive`),
     history: (itemId: string, limit?: number) =>

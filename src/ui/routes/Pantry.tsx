@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { levelFromQty } from '@core/index'
+import { fmtQty, levelFromQty } from '@core/index'
 import type { Location, PantryItem } from '@core/index'
 import { Button, Chip, Field, LevelButtons, MicroLabel, QuantityCell, Row, RowControl, RowLink, Stepper, StatusMarker } from '../components'
 import { usePantry } from '../data'
@@ -112,7 +112,12 @@ function PantryRow({
       <span className={styles.statusCell}>
         <StatusMarker status={itemStatus(item)} />
       </span>
-      <QuantityCell className={styles.qtyCell}>{quantityText(item)}</QuantityCell>
+      <span className={styles.qtyCell}>
+        <QuantityCell>{quantityText(item)}</QuantityCell>
+        {!isLevel && item.par > 0 ? (
+          <span className={`t-micro ${page.meta} ${styles.par}`}>par {fmtQty(item.par, item.unit)}</span>
+        ) : null}
+      </span>
       <RowControl className={styles.control}>
         {isLevel ? (
           <LevelButtons
@@ -122,6 +127,7 @@ function PantryRow({
           />
         ) : (
           <Stepper
+            itemName={item.name}
             disableLess={item.qty <= 0}
             onLess={() => void adjust(item.id, { delta: -Math.min(step, item.qty), reason: 'used' })}
             onMore={() => void adjust(item.id, { delta: step, reason: 'restocked' })}

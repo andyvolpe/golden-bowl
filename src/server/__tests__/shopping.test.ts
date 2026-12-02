@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { BadRequest } from '../services/errors'
 import { cid, flour, makeTestServices } from './helpers'
 
 type Ctx = Awaited<ReturnType<typeof makeTestServices>>
@@ -24,6 +25,42 @@ describe('shopping', () => {
     expect(r.adjustment?.adjustment).toMatchObject({ reason: 'restocked', delta: 2270 })
     expect((await ctx.services.pantry.get('flour'))?.qty).toBe(2370)
     expect(await ctx.services.shopping.get()).toHaveLength(0)
+  })
+
+  it('markBought restocks a level item to full with a note', async () => {
+    await ctx.services.pantry.add({
+      id: 'paprika', name: 'Paprika', category: 'spice', unit: 'jar', trackingMode: 'level', level: 'low',
+      packageUnit: 'jar', packageContains: 50, clientId: cid(), source: 'ui', qty: 0, par: 0,
+      location: 'pantry', tags: [], archivedAt: null,
+    })
+    await ctx.services.shopping.add([{ name: 'Paprika', pantryItemId: 'paprika' }])
+    const r = await ctx.services.shopping.markBought('paprika', { restock: true, clientId: cid() })
+    expect(r.adjustment?.item.qty).toBe(1)
+    expect(r.adjustment?.adjustment.note).toBe('restocked, set to full')
+  })
+
+  it('markBought restock notes the package used, and refuses a quantity item with no package size', async () => {
+    await ctx.services.pantry.add({ ...flour, qty: 100, clientId: cid(), source: 'seed' })
+    await ctx.services.shopping.add([{ name: 'Flour', pantryItemId: 'flour' }])
+    const r = await ctx.services.shopping.markBought('flour', { restock: true, clientId: cid() })
+    expect(r.adjustment?.adjustment.note).toBe('restocked 1 bag = 2270 g')
+
+    await ctx.services.pantry.add({
+      ...flour, id: 'mystery', name: 'Mystery', packageUnit: null, packageContains: null, clientId: cid(), source: 'seed',
+    })
+    await ctx.services.shopping.add([{ name: 'Mystery', pantryItemId: 'mystery' }])
+    await expect(
+      ctx.services.shopping.markBought('mystery', { restock: true, clientId: cid() }),
+    ).rejects.toThrow('No package size known for Mystery. Set one on the item first.')
+    // Rolled back: the line is still open and nothing was written.
+    expect((await ctx.services.shopping.get()).map((l) => l.id)).toEqual(['mystery'])
+    expect(await ctx.services.pantry.history('mystery')).toHaveLength(1)
+  })
+
+  it('markBought with restock needs a client id', async () => {
+    await ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'seed' })
+    await ctx.services.shopping.add([{ name: 'Flour', pantryItemId: 'flour' }])
+    await expect(ctx.services.shopping.markBought('flour', { restock: true })).rejects.toThrow(BadRequest)
   })
 
   it('clear removes bought lines only', async () => {

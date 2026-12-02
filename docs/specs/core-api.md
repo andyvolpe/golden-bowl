@@ -9,6 +9,11 @@ needed, is a parameter.
 
 - `family(unit: string): 'mass' | 'volume' | 'count' | null`
 - `isCount(unit: string): boolean`
+- `isCountUnit(unit: string): boolean`
+  True for the count family, including the bare countable unit.
+- `assertWhole(qty: number, unit: string): void`
+  Throws for a fractional quantity in a count-family unit (invariant 4); other units pass.
+  Services turn the throw into a BadRequest.
 - `conv(amount: number, from: string, to: string): number | null`
   Within a family only. Count units convert only to themselves, except `dozen` which is 12
   bare units and back. Cross-family returns null. Never guesses a density.
@@ -22,6 +27,8 @@ needed, is a parameter.
   renders as a whole number with the unit name pluralised when not bare.
 - `fmtQty(qty: number, unit: string): string`
   Tabular variant for the quantity column: no fractions, fixed precision, unit suffix.
+  Count-family quantities render with no decimals (2.4 bag is "2 bag"); level items are
+  never shown through it.
 
 ## scaling.ts
 
@@ -43,7 +50,9 @@ needed, is a parameter.
 - `lookupPackage(name: string, category: PantryCategory, unit: string): Package | null`
   Name match first, then category default, then null. Returned `contains` is in `unit` when
   the families agree, otherwise null (never guess across families).
-- `packageDefaultsFor(category: PantryCategory): { trackingMode: TrackingMode }`
+- `packageDefaultsFor(category: PantryCategory): { trackingMode: TrackingMode, packageUnit: string }`
+  `packageUnit` is the package name for a level item with no known package: `jar` for spice
+  and condiment, otherwise `package`.
   spice and condiment are level; everything else quantity.
 - `LEVEL_VALUES: Record<Level, number>` = full 1, half 0.5, low 0.25, out 0.
 - `LEVEL_PAR = 0.25`
@@ -69,7 +78,7 @@ needed, is a parameter.
   Quantity-tracked linked ingredients become `lines`: scaled, converted into the item's
   unit (using the item's package when the ingredient unit is the package unit or vice
   versa, with a `note` label like "via 1 head = 10 cloves"), merged per pantry item (sum),
-  capped at qty with `capped` true and `amount` holding the uncapped number, `checked` true
+  capped at qty with `capped` true, `amount` holding the uncapped number, `suggested` the capped one (0 when manual), `checked` true
   unless qty is 0 (then false), `manual` true with amount 0 when conversion fails.
   Level-tracked linked ingredients become `levelLines`, one per item, with the ingredient
   names that use it. Unlinked ingredients become `untracked`. Optional ingredients are
@@ -83,7 +92,8 @@ needed, is a parameter.
 
 - `bakingWarnings(recipe: RecipeInput): string[]`
   Only for category baking. One warning per ingredient in a volume unit other than tsp,
-  tbsp, pinch, naming the line. One warning per step whose body contains a number equal to a
+  tbsp, pinch, ml, l, naming the line. Metric volume (ml, l) is exempt on purpose: 120 ml of
+  milk is fine in a baking recipe, cups and spoons are the problem. One warning per step whose body contains a number equal to a
   non-null ingredient amount of that recipe, naming the step title.
 
 ## queue.ts

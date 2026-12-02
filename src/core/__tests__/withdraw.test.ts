@@ -14,7 +14,7 @@ describe('buildWithdrawalPlan: rice krispie treats', () => {
     expect(line('marshmallow-mini')[0]).toMatchObject({ amount: 453, capped: false, checked: true })
   })
   it('leaves out of stock dry milk powder unchecked and capped', () => {
-    expect(line('dry-milk-powder')[0]).toMatchObject({ amount: 18, inStock: 0, checked: false, capped: true })
+    expect(line('dry-milk-powder')[0]).toMatchObject({ amount: 18, inStock: 0, checked: false, capped: true, suggested: 0 })
   })
   it('checks butter and does not cap it', () => {
     expect(line('butter-unsalted')[0]).toMatchObject({ amount: 170, inStock: 454, checked: true, capped: false })
@@ -36,7 +36,7 @@ describe('buildWithdrawalPlan: chicken paprikash', () => {
   const plan = buildWithdrawalPlan(recipes['chicken-paprikash']!, pantry, 10)
   it('caps chicken at stock and keeps the uncapped amount', () => {
     expect(plan.lines.find((l) => l.pantryItemId === 'chicken-thigh')).toMatchObject({
-      amount: 3175, inStock: 1360, capped: true, checked: true, unit: 'g',
+      amount: 3175, inStock: 1360, capped: true, suggested: 1360, checked: true, unit: 'g',
     })
   })
   it('puts unlinked kosher salt in untracked', () => {

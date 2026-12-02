@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pantryAdjustments, shoppingList } from '../db/schema'
+import { BadRequest, Conflict, NotFound } from '../services/errors'
 import { applyAdjustment } from '../services/pantry'
 import { cid, flour, makeTestServices } from './helpers'
 
@@ -64,13 +65,13 @@ describe('pantry.add level items', () => {
     expect(item).toMatchObject({ qty: 1, par: 0.25, packageUnit: 'jar', packageContains: 50 })
   })
 
-  it('defaults packageContains to 1 when none is known', async () => {
+  it('leaves packageContains null when none is known', async () => {
     const { item } = await ctx.services.pantry.add({
       id: 'odd', name: 'Odd thing', category: 'other', unit: 'jar', trackingMode: 'level',
       level: 'half', clientId: cid(), source: 'ui',
       qty: 0, par: 0, location: 'pantry', tags: [], packageUnit: null, packageContains: null, archivedAt: null,
     })
-    expect(item).toMatchObject({ qty: 0.5, packageContains: 1 })
+    expect(item).toMatchObject({ qty: 0.5, packageUnit: 'jar', packageContains: null })
   })
 })
 
@@ -182,8 +183,7 @@ describe('pantry.update', () => {
     const hist = await ctx.services.pantry.history('flour')
     expect(hist).toHaveLength(2)
     expect(hist[0]).toMatchObject({ reason: 'correction', delta: -999.5, unit: 'bag', source: 'ui' })
-    expect(hist[0]!.note).toContain('switched to level tracking')
-    expect(hist[0]!.note).toContain('1000')
+    expect(hist[0]!.note).toBe('switched to level tracking (was 1000 g, 1 bag = 2270 g)')
   })
 
   it('carries a level back to quantity using the package contents', async () => {
@@ -191,7 +191,7 @@ describe('pantry.update', () => {
     const item = await ctx.services.pantry.update('flour', { trackingMode: 'quantity', unit: 'g' }, meta())
     expect(item).toMatchObject({ trackingMode: 'quantity', qty: 1135, unit: 'g', par: 0 })
     const hist = await ctx.services.pantry.history('flour')
-    expect(hist[0]!.note).toContain('switched to quantity tracking')
+    expect(hist[0]!.note).toBe('switched to quantity tracking (was half bag, 1 bag = 2270 g)')
   })
 
   it('refuses level to quantity when no base unit is known', async () => {
@@ -208,6 +208,77 @@ describe('pantry.update', () => {
   it('refuses an archived item', async () => {
     await ctx.services.pantry.archive('flour')
     await expect(ctx.services.pantry.update('flour', { par: 1 }, meta())).rejects.toThrow(/archived/)
+    await expect(ctx.services.pantry.update('flour', { par: 1 }, meta())).rejects.toThrow(Conflict)
+  })
+})
+
+describe('pantry.add inference and whole counts', () => {
+  const base = { location: 'pantry' as const, tags: [], archivedAt: null, source: 'mcp' as const }
+
+  it('infers level mode from a supplied level, with a default package and no contents', async () => {
+    const { item } = await ctx.services.pantry.add({
+      ...base, id: 'sumac', name: 'Sumac', category: 'spice', unit: '', level: 'half',
+      packageUnit: null, packageContains: null, clientId: cid(),
+    })
+    expect(item).toMatchObject({ trackingMode: 'level', qty: 0.5, unit: 'jar', packageUnit: 'jar', packageContains: null, par: 0.25 })
+    const other = await ctx.services.pantry.add({
+      ...base, id: 'gizmo', name: 'Gizmo', category: 'other', unit: '', level: 'full',
+      packageUnit: null, packageContains: null, clientId: cid(),
+    })
+    expect(other.item).toMatchObject({ trackingMode: 'level', unit: 'package', packageUnit: 'package' })
+  })
+
+  it('rejects a fractional count on add, and rounds packagesOnHand with a note', async () => {
+    await expect(
+      ctx.services.pantry.add({
+        ...base, id: 'tomato', name: 'Tomato', category: 'produce', unit: '', qty: 2.5,
+        packageUnit: null, packageContains: null, clientId: cid(),
+      }),
+    ).rejects.toThrow(BadRequest)
+    const { item, adjustment } = await ctx.services.pantry.add({
+      ...base, id: 'garlic', name: 'Garlic', category: 'produce', unit: 'clove', packageUnit: 'head',
+      packageContains: 10, packagesOnHand: 0.25, clientId: cid(),
+    })
+    expect(item.qty).toBe(3)
+    expect(adjustment.note).toContain('rounded to 3')
+  })
+
+  it('rejects a fractional count delta or resulting qty, and leaves grams and levels alone', async () => {
+    await ctx.services.pantry.add({
+      ...base, id: 'lemon', name: 'Lemon', category: 'produce', unit: '', qty: 3,
+      packageUnit: null, packageContains: null, clientId: cid(),
+    })
+    await expect(
+      ctx.services.pantry.adjust({ pantryItemId: 'lemon', clientId: cid(), reason: 'used', source: 'mcp', delta: -1.5 }),
+    ).rejects.toThrow(BadRequest)
+    await expect(
+      ctx.services.pantry.adjust({ pantryItemId: 'lemon', clientId: cid(), reason: 'correction', source: 'mcp', qty: 1.2 }),
+    ).rejects.toThrow(/whole/)
+    expect((await ctx.services.pantry.get('lemon'))?.qty).toBe(3)
+    const g = await ctx.services.pantry.adjust({ pantryItemId: 'flour', clientId: cid(), reason: 'used', source: 'mcp', delta: -0.5 })
+    expect(g.item.qty).toBe(999.5)
+    await ctx.services.pantry.add({
+      ...base, id: 'cumin', name: 'Cumin', category: 'spice', unit: '', level: 'full',
+      packageUnit: null, packageContains: null, clientId: cid(),
+    })
+    const l = await ctx.services.pantry.adjust({ pantryItemId: 'cumin', clientId: cid(), reason: 'used', source: 'mcp', level: 'half' })
+    expect(l.item.qty).toBe(0.5)
+  })
+
+  it('an MCP style cooked drop to par adds a shopping line', async () => {
+    await ctx.services.pantry.adjust({ pantryItemId: 'flour', clientId: cid(), reason: 'cooked', source: 'mcp', delta: -850 })
+    const lines = await ctx.db.select().from(shoppingList)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ id: 'flour', autoAdded: true })
+  })
+})
+
+describe('pantry typed errors', () => {
+  it('throws NotFound, Conflict and BadRequest', async () => {
+    await expect(
+      ctx.services.pantry.adjust({ pantryItemId: 'nope', clientId: cid(), reason: 'used', source: 'ui', delta: 1 }),
+    ).rejects.toThrow(NotFound)
+    await expect(ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'ui' })).rejects.toThrow(Conflict)
   })
 })
 

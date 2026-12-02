@@ -53,7 +53,8 @@
 
 .topActions {
   display: flex;
-  gap: var(--s-2);
+  /* Keep Abandon well clear of Leave so a stray tap cannot reach it. */
+  gap: var(--s-5);
 }
 
 .touch {
@@ -150,7 +151,8 @@
 }
 
 .ing .qty {
-  font-size: 16px;
+  /* Size and line height come from t-body-cook; keep the tabular mono face. */
+  font-family: var(--mono);
   min-width: 0;
 }
 

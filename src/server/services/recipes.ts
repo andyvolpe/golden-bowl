@@ -3,12 +3,15 @@ import {
   type Gap,
   type Recipe,
   RecipeInput,
+  type WithdrawalPlan,
   bakingWarnings,
+  buildWithdrawalPlan,
   fmtAmt,
   gaps as coreGaps,
 } from '@core/index'
 import type { Db } from '../db/client'
 import { pantryItems, recipeIngredients, recipeSteps, recipes } from '../db/schema'
+import { BadRequest, NotFound } from './errors'
 import { iso, toPantryItem } from './shared'
 
 export type RecipeSummary = Pick<
@@ -95,6 +98,15 @@ export function renderMarkdown(r: Recipe): string {
   const prov = [r.provenance, r.source].filter(Boolean).join(' | ')
   if (prov) out.push('', '## Provenance', '', prov)
   return out.join('\n') + '\n'
+}
+
+async function forCooking(db: Db, id: string, servings: number | undefined) {
+  const recipe = await loadRecipe(db, id)
+  if (!recipe) throw new NotFound(`Recipe not found: ${id}`)
+  const count = servings ?? recipe.servings
+  if (!Number.isInteger(count) || count <= 0) throw new BadRequest('servings must be a positive whole number')
+  const rows = await db.select().from(pantryItems).where(isNull(pantryItems.archivedAt)).orderBy(pantryItems.name)
+  return { recipe, items: rows.map(toPantryItem), count }
 }
 
 export function createRecipesService(db: Db) {
@@ -192,11 +204,24 @@ export function createRecipesService(db: Db) {
       return rows.length > 0
     },
 
-    async gaps(id: string, servings: number): Promise<Gap[]> {
-      const recipe = await loadRecipe(db, id)
-      if (!recipe) throw new Error(`Recipe not found: ${id}`)
-      const rows = await db.select().from(pantryItems).where(isNull(pantryItems.archivedAt))
-      return coreGaps(recipe, rows.map(toPantryItem), servings)
+    /** Gaps at a servings count, defaulting to the recipe's own. */
+    async gapReport(
+      id: string,
+      servings?: number,
+    ): Promise<{ recipeId: string; servings: number; gaps: Gap[] }> {
+      const { recipe, items, count } = await forCooking(db, id, servings)
+      return { recipeId: id, servings: count, gaps: coreGaps(recipe, items, count) }
+    },
+
+    async gaps(id: string, servings?: number): Promise<Gap[]> {
+      const { recipe, items, count } = await forCooking(db, id, servings)
+      return coreGaps(recipe, items, count)
+    },
+
+    /** The withdrawal plan a cook would propose, defaulting to the recipe's own servings. */
+    async plan(id: string, servings?: number): Promise<WithdrawalPlan> {
+      const { recipe, items, count } = await forCooking(db, id, servings)
+      return buildWithdrawalPlan(recipe, items, count)
     },
 
     async markdown(id: string): Promise<string | null> {

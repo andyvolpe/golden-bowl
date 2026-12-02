@@ -36,8 +36,10 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // Only the reads the app can show offline: the recipe and pantry lists and one item
+            // each. Never plans, gaps, history, markdown, or the session check.
             urlPattern: ({ url, request }) =>
-              request.method === 'GET' && (/^\/api\/recipes(\/|$)/.test(url.pathname) || /^\/api\/pantry(\/|$)/.test(url.pathname)),
+              request.method === 'GET' && /^\/api\/(recipes|pantry)(\/[^/]+)?$/.test(url.pathname),
             method: 'GET',
             handler: 'NetworkFirst',
             options: {

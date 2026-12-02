@@ -74,6 +74,38 @@ describe('mcp server', () => {
     expect(hist.json[0]).toMatchObject({ delta: -250, source: 'mcp', reason: 'used' })
   })
 
+  it('infers level mode from a level, with a default jar and no contents', async () => {
+    const add = await call('pantry_add', { name: 'Sumac', category: 'spice', level: 'full' })
+    expect(add.json.item).toMatchObject({ trackingMode: 'level', package: { unit: 'jar', contains: null } })
+    const other = await call('pantry_add', { name: 'Gizmo', category: 'other', level: 'half' })
+    expect(other.json.item).toMatchObject({ trackingMode: 'level', level: 'half', package: { unit: 'package' } })
+  })
+
+  it('adds a shopping line when a cooked adjustment reaches par', async () => {
+    await call('pantry_add', { name: 'Rice', category: 'pantry', unit: 'g', qty: 1000, par: 200 })
+    await call('pantry_adjust', { item: 'rice', delta: -850, reason: 'cooked' })
+    const list = await call('shopping_list_get')
+    expect(list.json.map((l: { id: string }) => l.id)).toEqual(['rice'])
+  })
+
+  it('surfaces typed service errors as isError messages', async () => {
+    const r = await call('recipe_get', { id: 'nope' })
+    expect(r).toMatchObject({ isError: true, text: 'Recipe not found: nope' })
+    const c = await call('cook_log_list', { since: 'garbage' })
+    expect(c).toMatchObject({ isError: true })
+    expect(c.text).toContain('Invalid since date')
+  })
+
+  it('defaults recipe origin to claude when omitted, and keeps an explicit one', async () => {
+    await call('pantry_add', { name: 'Flour', category: 'baking', unit: 'g', qty: 100, par: 50 })
+    const { origin: _omit, ...noOrigin } = bakingRecipe
+    const saved = await call('recipe_save', { recipe: noOrigin })
+    expect(saved.isError).toBeFalsy()
+    expect(((await ctx.services.recipes.get('cookies'))!).origin).toBe('claude')
+    await call('recipe_save', { recipe: { ...bakingRecipe, id: 'mine', origin: 'manual' } })
+    expect(((await ctx.services.recipes.get('mine'))!).origin).toBe('manual')
+  })
+
   it('returns errors as isError results', async () => {
     const r = await call('pantry_adjust', { item: 'nope', delta: 1, reason: 'used' })
     expect(r.isError).toBe(true)
@@ -110,6 +142,17 @@ describe('mcp server', () => {
 })
 
 describe('mcp handler auth', () => {
+  it('answers GET and DELETE with 405 before the bearer check', async () => {
+    const handler = createHandler({ services: ctx.services, token: 'secret' })
+    for (const method of ['GET', 'DELETE']) {
+      const bare = await handler(new Request('http://x/mcp', { method }))
+      expect(bare.status).toBe(405)
+      expect(bare.headers.get('allow')).toBe('POST')
+      const authed = await handler(new Request('http://x/mcp', { method, headers: { authorization: 'Bearer secret' } }))
+      expect(authed.status).toBe(405)
+    }
+  })
+
   it('rejects a missing or wrong bearer and a GET', async () => {
     const handler = createHandler({ services: ctx.services, token: 'secret' })
     const none = await handler(new Request('http://x/mcp', { method: 'POST', body: '{}' }))

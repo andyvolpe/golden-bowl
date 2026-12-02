@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
 const num = (name: string) => numeric(name, { mode: 'number' })
@@ -88,13 +89,19 @@ export const recipeSteps = pgTable(
   (t) => [unique('recipe_steps_recipe_position').on(t.recipeId, t.position)],
 )
 
-export const cookLog = pgTable('cook_log', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  recipeId: text('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
-  title: text('title').notNull(),
-  servings: integer('servings').notNull(),
-  at: ts('at').notNull().defaultNow(),
-})
+export const cookLog = pgTable(
+  'cook_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    recipeId: text('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    servings: integer('servings').notNull(),
+    /** Client-generated, makes finishing a cook idempotent. Null only on rows from before it existed. */
+    clientId: text('client_id'),
+    at: ts('at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('cook_log_client_id_unique').on(t.clientId)],
+)
 
 /** Append-only. No service ever updates or deletes a row. No cascade from the item. */
 export const pantryAdjustments = pgTable('pantry_adjustments', {

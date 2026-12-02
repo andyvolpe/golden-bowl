@@ -28,6 +28,12 @@
   transition: border-color var(--dur-fast) ease-out;
 }
 
+@media (pointer: coarse) {
+  .textarea {
+    font-size: var(--field-touch-size);
+  }
+}
+
 .textarea:focus-visible {
   border-color: var(--brass);
   outline: 3px solid var(--brass-soft);

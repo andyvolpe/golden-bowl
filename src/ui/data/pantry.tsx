@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { useToast } from '../components/Toast'
 import { errorMessage } from '../lib/labels'
 import { useOnline, useQueue, startReplay } from './queue'
+import { setSessionUnverified, useSessionUnverified } from './session'
 import { readPantrySnapshot, writePantrySnapshot } from './snapshot'
 import { submitAdjustment } from './submitAdjustment'
 import type { AdjustRequest } from './submitAdjustment'
@@ -65,19 +66,23 @@ export function PantryProvider({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0)
   const queue = useQueue()
   const online = useOnline()
+  const unverified = useSessionUnverified()
+  /** False until base holds server data, so the first empty render never overwrites the snapshot. */
+  const baseFromServer = useRef(false)
 
   const items = useMemo(() => withPending(base, queue), [base, queue])
   const itemsRef = useRef(items)
   itemsRef.current = items
 
-  // Server-sourced base changes are saved so the app can open offline.
   const commitServer = useCallback((fn: (cur: PantryItem[]) => PantryItem[]) => {
-    setBase((cur) => {
-      const next = fn(cur)
-      writePantrySnapshot(next)
-      return next
-    })
+    baseFromServer.current = true
+    setBase(fn)
   }, [])
+
+  // Server-sourced base changes are saved so the app can open offline.
+  useEffect(() => {
+    if (baseFromServer.current) writePantrySnapshot(base)
+  }, [base])
 
   useEffect(() => {
     let live = true
@@ -87,9 +92,10 @@ export function PantryProvider({ children }: { children: ReactNode }) {
       .then((list) => {
         if (!live) return
         const active = list.filter((i) => !i.archivedAt)
-        writePantrySnapshot(active)
+        baseFromServer.current = true
         setBase(active)
         setStale(false)
+        setSessionUnverified(false)
         setError(null)
       })
       .catch((e: unknown) => {
@@ -107,10 +113,10 @@ export function PantryProvider({ children }: { children: ReactNode }) {
     }
   }, [tick])
 
-  // Coming back online while showing the saved copy: fetch the real one.
+  // Coming back online while showing the saved copy, or after opening unverified: fetch the real one.
   useEffect(() => {
-    if (online && stale) setTick((t) => t + 1)
-  }, [online, stale])
+    if (online && (stale || unverified)) setTick((t) => t + 1)
+  }, [online, stale, unverified])
 
   useEffect(
     () =>

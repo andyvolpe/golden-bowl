@@ -1,4 +1,4 @@
-import { fmtQty, isCount, levelFromQty, status } from '@core/index'
+import { UNIT_FAMILIES, fmtQty, isCount, levelFromQty, status } from '@core/index'
 import type { Location, PantryCategory, PantryItem, StockStatus } from '@core/index'
 
 /** Fixed display order for pantry groups. */
@@ -18,6 +18,9 @@ export const CATEGORY_ORDER: PantryCategory[] = [
 ]
 
 export const LOCATIONS: Location[] = ['pantry', 'fridge', 'freezer']
+
+/** Every unit a pantry item can be kept in, for the unit selects. */
+export const UNITS = [...UNIT_FAMILIES.mass, ...UNIT_FAMILIES.volume, ...UNIT_FAMILIES.count]
 
 /** Sentence case, hyphens read as spaces. */
 export function words(s: string): string {
