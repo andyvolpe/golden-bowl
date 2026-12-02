@@ -1,0 +1,130 @@
+/* Golden Bowl design tokens. Source of truth: docs/DESIGN-SYSTEM.md section 2. */
+
+:root {
+  --bone:          #F7F4EF;
+  --bone-sunk:     #EFEAE2;
+  --bone-raised:   #FFFDFA;
+  --linen:         #E2DBD0;
+  --linen-strong:  #CFC6B8;
+
+  --ink:           #211F1C;
+  --ink-2:         #57514A;
+  --ink-3:         #8B8278;
+
+  --brass:         #85632F;
+  --brass-soft:    #F0E8D8;
+
+  --sage:          #5E6F58;
+  --amber:         #7E5A14;
+  --clay:          #9C4A33;
+  --sage-soft:     #E9EDE6;
+  --amber-soft:    #F5EEDC;
+  --clay-soft:     #F6E6E1;
+
+  --serif: 'Fraunces Variable', 'Fraunces', ui-serif, 'Iowan Old Style', Palatino, Georgia, serif;
+  --sans:  'Inter Tight Variable', 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+           system-ui, sans-serif;
+  --mono:  ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
+
+  --s-1: 4px;  --s-2: 8px;   --s-3: 12px;  --s-4: 16px;
+  --s-5: 24px; --s-6: 32px;  --s-7: 48px;  --s-8: 72px;  --s-9: 112px;
+
+  --radius: 2px;
+  --radius-pill: 999px;
+
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bone:          #171511;
+    --bone-sunk:     #1E1C17;
+    --bone-raised:   #1C1A15;
+    --linen:         #332F28;
+    --linen-strong:  #454036;
+    
+    --ink:           #EFEAE1;
+    --ink-2:         #A8A096;
+    --ink-3:         #786F65;
+    
+    --brass:         #C9A063;
+    --brass-soft:    #2A2114;
+    
+    --sage:          #93A88C;
+    --amber:         #D4A54A;
+    --clay:          #D98268;
+    --sage-soft:     #1D241B;
+    --amber-soft:    #272013;
+    --clay-soft:     #2B1B17;
+  }
+}
+
+[data-theme="dark"] {
+  --bone:          #171511;
+  --bone-sunk:     #1E1C17;
+  --bone-raised:   #1C1A15;
+  --linen:         #332F28;
+  --linen-strong:  #454036;
+  
+  --ink:           #EFEAE1;
+  --ink-2:         #A8A096;
+  --ink-3:         #786F65;
+  
+  --brass:         #C9A063;
+  --brass-soft:    #2A2114;
+  
+  --sage:          #93A88C;
+  --amber:         #D4A54A;
+  --clay:          #D98268;
+  --sage-soft:     #1D241B;
+  --amber-soft:    #272013;
+  --clay-soft:     #2B1B17;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0.01ms;
+    --dur: 0.01ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Type scale */
+
+.t-display-1, .t-display-2, .t-display-3, .t-lede {
+  font-family: var(--serif);
+  font-variation-settings: "WONK" 0, "SOFT" 30;
+}
+
+.t-display-1 { font-size: clamp(36px, 5.5vw, 56px); line-height: 1.03; letter-spacing: -0.025em; }
+.t-display-2 { font-size: clamp(26px, 3.6vw, 36px); line-height: 1.10; letter-spacing: -0.018em; }
+.t-display-3 { font-size: 22px; line-height: 1.22; letter-spacing: -0.012em; }
+.t-lede      { font-size: 17px; line-height: 1.52; letter-spacing: 0; }
+
+.t-body      { font-family: var(--sans); font-size: 15px; line-height: 1.60; letter-spacing: 0; }
+.t-body-cook { font-family: var(--sans); font-size: clamp(17px, 2vw, 19px); line-height: 1.68; letter-spacing: 0; }
+.t-small     { font-family: var(--sans); font-size: 13px; line-height: 1.50; letter-spacing: 0; }
+
+.t-micro {
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1.40;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 650;
+}
+
+.t-quantity {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.40;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}

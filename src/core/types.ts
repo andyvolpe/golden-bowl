@@ -1,0 +1,364 @@
+/**
+ * Shared domain shapes. Zod schemas plus inferred types, imported by the SPA,
+ * the REST layer, and the MCP server alike. Everything is camelCase here; the
+ * database layer maps to snake_case. Vocabulary follows CONTEXT.md.
+ * Pure: no I/O, no React, no database.
+ */
+import { z } from 'zod'
+
+// ---------------------------------------------------------------- enums
+
+export const RecipeCategory = z.enum([
+  'dinner',
+  'breakfast',
+  'kids-lunch',
+  'snack',
+  'dessert',
+  'baking',
+  'basics',
+])
+export type RecipeCategory = z.infer<typeof RecipeCategory>
+
+export const PantryCategory = z.enum([
+  'produce',
+  'meat',
+  'dairy',
+  'pantry',
+  'baking',
+  'spice',
+  'condiment',
+  'kids-lunch',
+  'snack',
+  'breakfast',
+  'frozen',
+  'other',
+])
+export type PantryCategory = z.infer<typeof PantryCategory>
+
+export const Location = z.enum(['pantry', 'fridge', 'freezer'])
+export type Location = z.infer<typeof Location>
+
+/**
+ * Tracking mode: "Whether a pantry item is tracked by quantity (a number in a
+ * base unit, deducted by cooks) or by level (a glance, never deducted)."
+ */
+export const TrackingMode = z.enum(['quantity', 'level'])
+export type TrackingMode = z.infer<typeof TrackingMode>
+
+/** Level: "How much of a level-tracked item remains, read as full, half, low, or out." */
+export const Level = z.enum(['full', 'half', 'low', 'out'])
+export type Level = z.infer<typeof Level>
+
+/** Reason: "Why an adjustment happened: cooked, restocked, correction, used, or initial." */
+export const Reason = z.enum(['cooked', 'restocked', 'correction', 'used', 'initial'])
+export type Reason = z.infer<typeof Reason>
+
+/** Source: "Who made an adjustment: ui, mcp, or seed." */
+export const Source = z.enum(['ui', 'mcp', 'seed'])
+export type Source = z.infer<typeof Source>
+
+export const RecipeOrigin = z.enum(['manual', 'claude', 'imported'])
+export type RecipeOrigin = z.infer<typeof RecipeOrigin>
+
+/** Stock status: "One of have, low, out, or untracked, derived from quantity against par, or from level." */
+export const StockStatus = z.enum(['have', 'low', 'out', 'untracked'])
+export type StockStatus = z.infer<typeof StockStatus>
+
+// ---------------------------------------------------------------- units
+
+const MASS_UNITS = ['g', 'kg', 'oz', 'lb'] as const
+const VOLUME_UNITS = ['ml', 'l', 'tsp', 'tbsp', 'cup', 'fl oz', 'pinch'] as const
+const COUNT_UNITS = [
+  '',
+  'clove',
+  'slice',
+  'can',
+  'jar',
+  'bag',
+  'box',
+  'head',
+  'bunch',
+  'stalk',
+  'sprig',
+  'loaf',
+  'pkg',
+  'bottle',
+  'dozen',
+] as const
+
+/** Mass, volume, and count never interconvert (CLAUDE.md invariant 3). */
+export const UNIT_FAMILIES: Record<'mass' | 'volume' | 'count', readonly string[]> = {
+  mass: MASS_UNITS,
+  volume: VOLUME_UNITS,
+  count: COUNT_UNITS,
+}
+
+const KNOWN_UNITS: ReadonlySet<string> = new Set([...MASS_UNITS, ...VOLUME_UNITS, ...COUNT_UNITS])
+
+const COUNTABLE_ALIASES: ReadonlySet<string> = new Set(['ct', 'each', 'pcs', 'pc', 'piece', 'pieces'])
+
+/** Countable: "The bare unit, written as an empty unit... Input `ct` is normalised to it." */
+export function normalizeUnit(u: string): string {
+  const s = u.trim().toLowerCase()
+  return COUNTABLE_ALIASES.has(s) ? '' : s
+}
+
+/** A unit from the known set. Input is normalised first, so 'ct' becomes ''. */
+export const Unit = z.preprocess(
+  (v) => (typeof v === 'string' ? normalizeUnit(v) : v),
+  z.string().refine((s) => KNOWN_UNITS.has(s), { message: 'Unknown unit' }),
+)
+export type Unit = z.infer<typeof Unit>
+
+// ---------------------------------------------------------------- recipes
+
+/**
+ * Ingredient: "A line in a recipe calling for an amount of something. May link
+ * to one pantry item." Amount null means to taste.
+ */
+export const Ingredient = z.object({
+  position: z.number().int().min(0),
+  name: z.string(),
+  amount: z.number().nullable(),
+  unit: Unit.default(''),
+  note: z.string().default(''),
+  optional: z.boolean().default(false),
+  group: z.string().default(''),
+  pantryItemId: z.string().nullable(),
+})
+export type Ingredient = z.infer<typeof Ingredient>
+
+/**
+ * Step: "One instruction in a recipe, with an optional timer and the
+ * ingredients it uses. Ingredients no step claims belong to the first step."
+ */
+export const Step = z.object({
+  position: z.number().int().min(0),
+  title: z.string(),
+  body: z.string(),
+  timerSeconds: z.number().int().nullable(),
+  ingredientPositions: z.array(z.number().int()).default([]),
+})
+export type Step = z.infer<typeof Step>
+
+/** Recipe: "A titled set of ingredients and steps for a stated number of servings, with provenance." */
+export const Recipe = z.object({
+  id: z.string(),
+  title: z.string(),
+  subtitle: z.string().nullable(),
+  category: RecipeCategory,
+  servings: z.number().int().positive(),
+  timeActive: z.string().nullable(),
+  timeTotal: z.string().nullable(),
+  timeLabel: z.string().nullable(),
+  provenance: z.string().nullable(),
+  source: z.string().nullable(),
+  tags: z.array(z.string()).default([]),
+  notes: z.string().nullable(),
+  origin: RecipeOrigin.default('manual'),
+  ingredients: z.array(Ingredient),
+  steps: z.array(Step),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+})
+export type Recipe = z.infer<typeof Recipe>
+
+export const RecipeInput = Recipe.omit({ createdAt: true, updatedAt: true })
+export type RecipeInput = z.infer<typeof RecipeInput>
+
+// ---------------------------------------------------------------- pantry
+
+/**
+ * Pantry item: "A thing kept in stock, with a quantity, a unit, and a par."
+ * Par: "The quantity at or below which a quantity-tracked pantry item counts as low."
+ */
+export const PantryItem = z.object({
+  id: z.string(),
+  name: z.string(),
+  qty: z.number().min(0),
+  unit: Unit,
+  par: z.number().min(0),
+  category: PantryCategory,
+  location: Location.default('pantry'),
+  tags: z.array(z.string()).default([]),
+  trackingMode: TrackingMode.default('quantity'),
+  packageUnit: z.string().nullable(),
+  packageContains: z.number().positive().nullable(),
+  archivedAt: z.string().nullable(),
+  updatedAt: z.string().optional(),
+})
+export type PantryItem = z.infer<typeof PantryItem>
+
+/** Entry convenience: level or packagesOnHand may stand in for a raw qty. */
+export const PantryItemInput = PantryItem.omit({ updatedAt: true }).extend({
+  qty: z.number().min(0).default(0),
+  par: z.number().min(0).default(0),
+  trackingMode: TrackingMode.default('quantity'),
+  level: Level.optional(),
+  packagesOnHand: z.number().optional(),
+})
+export type PantryItemInput = z.infer<typeof PantryItemInput>
+
+/** Package: "The unit a pantry item is bought and handled in... and how much of the item's base unit one package contains." */
+export const Package = z.object({
+  unit: z.string(),
+  contains: z.number(),
+})
+export type Package = z.infer<typeof Package>
+
+/**
+ * Adjustment: "One append-only ledger row that changes a pantry item's
+ * quantity by a delta, with a reason and a source."
+ */
+export const Adjustment = z.object({
+  id: z.number(),
+  pantryItemId: z.string(),
+  delta: z.number(),
+  unit: Unit,
+  reason: Reason,
+  source: Source,
+  note: z.string().nullable(),
+  cookLogId: z.number().nullable(),
+  clientId: z.string(),
+  at: z.string(),
+})
+export type Adjustment = z.infer<typeof Adjustment>
+
+/** A request to change a quantity: exactly one of delta, qty (absolute), or level. */
+export const AdjustInput = z
+  .object({
+    pantryItemId: z.string(),
+    clientId: z.string(),
+    reason: Reason,
+    source: Source,
+    note: z.string().optional(),
+    delta: z.number().optional(),
+    qty: z.number().min(0).optional(),
+    level: Level.optional(),
+  })
+  .refine(
+    (v) => [v.delta, v.qty, v.level].filter((x) => x !== undefined).length === 1,
+    { message: 'Provide exactly one of delta, qty, or level' },
+  )
+export type AdjustInput = z.infer<typeof AdjustInput>
+
+// ---------------------------------------------------------------- cooking
+
+/** Cook log entry: "The record of a finished cook." */
+export const CookLogEntry = z.object({
+  id: z.number(),
+  recipeId: z.string().nullable(),
+  title: z.string(),
+  servings: z.number(),
+  at: z.string(),
+})
+export type CookLogEntry = z.infer<typeof CookLogEntry>
+
+/**
+ * Cook session: "The cook in progress on this device: recipe, servings, step,
+ * timer targets, start time." Client-side only. Timers store a target epoch
+ * ms, never a counter.
+ */
+export const CookSession = z.object({
+  recipeId: z.string(),
+  servings: z.number(),
+  stepIndex: z.number().int(),
+  timerTargets: z.record(z.string(), z.number().nullable()),
+  startedAt: z.number(),
+})
+export type CookSession = z.infer<typeof CookSession>
+
+// ---------------------------------------------------------------- shopping
+
+/** Shopping line: "An entry on the shopping list, with an optional quantity and a free-text note." */
+export const ShoppingLine = z.object({
+  id: z.string(),
+  name: z.string(),
+  qty: z.number().nullable(),
+  unit: Unit.default(''),
+  note: z.string().nullable(),
+  pantryItemId: z.string().nullable(),
+  done: z.boolean().default(false),
+  autoAdded: z.boolean().default(false),
+  addedAt: z.string().optional(),
+})
+export type ShoppingLine = z.infer<typeof ShoppingLine>
+
+export const ShoppingLineInput = z.object({
+  name: z.string(),
+  qty: z.number().nullable().optional(),
+  unit: Unit.optional(),
+  note: z.string().nullable().optional(),
+  pantryItemId: z.string().nullable().optional(),
+})
+export type ShoppingLineInput = z.infer<typeof ShoppingLineInput>
+
+// ---------------------------------------------------------------- core output shapes
+
+/**
+ * Withdrawal plan: "The proposed set of adjustments a cook would make, shown
+ * for confirmation before any of it lands." One line per quantity-tracked
+ * pantry item, duplicates merged.
+ */
+export const WithdrawalLine = z.object({
+  pantryItemId: z.string(),
+  name: z.string(),
+  unit: z.string(),
+  /** Converted to the pantry unit, before capping. */
+  amount: z.number(),
+  capped: z.boolean(),
+  inStock: z.number(),
+  checked: z.boolean(),
+  mode: z.literal('quantity'),
+  /** Conversion labels, e.g. "via 1 head = 10 cloves". */
+  note: z.string().nullable(),
+  /** True when a cross-family conversion failed and the owner must type the number. */
+  manual: z.boolean(),
+})
+export type WithdrawalLine = z.infer<typeof WithdrawalLine>
+
+/** A level-tracked item a cook touches; never deducted, shown for a level check. */
+export const LevelLine = z.object({
+  pantryItemId: z.string(),
+  name: z.string(),
+  mode: z.literal('level'),
+  currentLevel: Level,
+  ingredientNames: z.array(z.string()),
+})
+export type LevelLine = z.infer<typeof LevelLine>
+
+/** An ingredient with no linked pantry item. */
+export const UntrackedLine = z.object({
+  ingredientName: z.string(),
+  amount: z.number().nullable(),
+  unit: z.string(),
+})
+export type UntrackedLine = z.infer<typeof UntrackedLine>
+
+export const WithdrawalPlan = z.object({
+  recipeId: z.string(),
+  servings: z.number(),
+  lines: z.array(WithdrawalLine),
+  levelLines: z.array(LevelLine),
+  untracked: z.array(UntrackedLine),
+})
+export type WithdrawalPlan = z.infer<typeof WithdrawalPlan>
+
+export const RestockLine = z.object({
+  pantryItemId: z.string(),
+  name: z.string(),
+  note: z.string(),
+})
+export type RestockLine = z.infer<typeof RestockLine>
+
+/** Gap: "An ingredient that is short or missing for a recipe at a servings count, with the shortfall." */
+export const Gap = z.object({
+  ingredientPosition: z.number().int(),
+  ingredientName: z.string(),
+  status: StockStatus,
+  /** In the pantry unit. */
+  shortfall: z.number().nullable(),
+  unit: z.string().nullable(),
+  manual: z.boolean(),
+})
+export type Gap = z.infer<typeof Gap>

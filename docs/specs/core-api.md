@@ -1,0 +1,106 @@
+# Core module public contract
+
+The services layer, the REST function, the MCP function, and the UI import only these names
+from `src/core`. Types come from `src/core/types.ts` (BOWL-2). Everything here is pure: no I/O,
+no React, no database, no `Date.now()` inside anything whose output is asserted. Time, when
+needed, is a parameter.
+
+## units.ts
+
+- `family(unit: string): 'mass' | 'volume' | 'count' | null`
+- `isCount(unit: string): boolean`
+- `conv(amount: number, from: string, to: string): number | null`
+  Within a family only. Count units convert only to themselves, except `dozen` which is 12
+  bare units and back. Cross-family returns null. Never guesses a density.
+- `roundUnit(amount: number, unit: string): number`
+  Count units round to nearest whole, floor of 1 when the input is above 0. Mass and volume
+  round to a sensible precision for display (whole grams and millilitres above 10, one
+  decimal below; tsp and tbsp to the nearest quarter; cups to the nearest eighth).
+- `fmtAmt(amount: number | null, unit: string): string`
+  null renders as "to taste". Volume in tsp, tbsp, cup renders as cook's fractions
+  ("1/2", "1 1/4", "2/3"). Metric mass and volume render as decimals with the unit. Count
+  renders as a whole number with the unit name pluralised when not bare.
+- `fmtQty(qty: number, unit: string): string`
+  Tabular variant for the quantity column: no fractions, fixed precision, unit suffix.
+
+## scaling.ts
+
+- `scaleRecipe(recipe: Recipe, servings: number): Recipe`
+  Returns a copy with every non-null ingredient amount multiplied by servings / recipe.servings
+  and passed through `roundUnit`. Steps and everything else unchanged.
+- `scaleAmount(amount: number, unit: string, from: number, to: number): number`
+
+## packages.ts
+
+- `TYPICAL_PACKAGES`: the built-in table. Entries have `match` (lowercase substrings matched
+  against the item name), `category` (fallback match), `unit` (package unit name), `contains`
+  (how much of the base unit), `baseUnit`. Must include at least: vinegar bottle 500 ml, olive
+  oil bottle 750 ml, neutral oil bottle 950 ml, soy sauce bottle 500 ml, canned tomatoes can
+  400 g, tomato paste tube 200 g, butter block 454 g, eggs dozen 12, flour bag 2270 g, sugar
+  bag 1800 g, stock carton 950 ml, milk carton 1890 ml, garlic head 10 clove, lemon 1, bread
+  loaf 1, dried spice jar 50 g, whole spice jar 40 g, pasta bag 500 g, rice bag 900 g, cheese
+  block 225 g, bacon pack 340 g, ground meat pack 450 g.
+- `lookupPackage(name: string, category: PantryCategory, unit: string): Package | null`
+  Name match first, then category default, then null. Returned `contains` is in `unit` when
+  the families agree, otherwise null (never guess across families).
+- `packageDefaultsFor(category: PantryCategory): { trackingMode: TrackingMode }`
+  spice and condiment are level; everything else quantity.
+- `LEVEL_VALUES: Record<Level, number>` = full 1, half 0.5, low 0.25, out 0.
+- `LEVEL_PAR = 0.25`
+- `levelFromQty(qty: number): Level` (nearest of the four, 0 only when exactly 0)
+- `qtyFromLevel(level: Level): number`
+
+## pantry.ts
+
+- `status(item: PantryItem): StockStatus`
+  qty 0 is out; qty <= par is low; else have. Works for both tracking modes because level
+  items store qty in packages with par 0.25.
+- `fillRatio(item: PantryItem): number` (qty / par, capped at 1 for display)
+- `ingredientStatus(ing: Ingredient, item: PantryItem | null, servings: number, recipeServings: number): Gap`
+  untracked when no item; manual when families differ; otherwise compares the scaled,
+  converted amount with qty and reports status and shortfall in the item's unit. Level items
+  report status with shortfall null.
+- `gaps(recipe: Recipe, items: PantryItem[], servings: number): Gap[]`
+  One Gap per ingredient, in position order.
+
+## withdraw.ts
+
+- `buildWithdrawalPlan(recipe: Recipe, items: PantryItem[], servings: number): WithdrawalPlan`
+  Quantity-tracked linked ingredients become `lines`: scaled, converted into the item's
+  unit (using the item's package when the ingredient unit is the package unit or vice
+  versa, with a `note` label like "via 1 head = 10 cloves"), merged per pantry item (sum),
+  capped at qty with `capped` true and `amount` holding the uncapped number, `checked` true
+  unless qty is 0 (then false), `manual` true with amount 0 when conversion fails.
+  Level-tracked linked ingredients become `levelLines`, one per item, with the ingredient
+  names that use it. Unlinked ingredients become `untracked`. Optional ingredients are
+  included like any other.
+- `restockLines(plan: WithdrawalPlan, confirmed: { pantryItemId: string, amount: number }[], items: PantryItem[]): RestockLine[]`
+  For each confirmed quantity line, the item's qty after subtracting amount; if that is at or
+  below par, a RestockLine with note "Running low, X left, par Y" using fmtQty. Only items the
+  cook drew down. Never level items.
+
+## warnings.ts
+
+- `bakingWarnings(recipe: RecipeInput): string[]`
+  Only for category baking. One warning per ingredient in a volume unit other than tsp,
+  tbsp, pinch, naming the line. One warning per step whose body contains a number equal to a
+  non-null ingredient amount of that recipe, naming the step title.
+
+## queue.ts
+
+- `type QueueEntry = { clientId: string, input: AdjustInput, state: 'pending' | 'sent' | 'acked' | 'failed', attempts: number }`
+- `type QueueState = { entries: QueueEntry[] }`
+- `emptyQueue(): QueueState`
+- `enqueue(q, input: AdjustInput): QueueState` (no-op if clientId already present)
+- `markSent(q, clientId)`, `markAcked(q, clientId)`, `markFailed(q, clientId)` (failed returns to pending with attempts + 1)
+- `nextToSend(q): QueueEntry | null` (first pending)
+- `pendingDeltaFor(q, pantryItemId): number` (sum of pending and sent deltas, for optimistic display)
+- `toDelta(input: { qty: number }, lastKnownQty: number): number` helper for "set to X"
+
+## slug.ts
+
+- `slugify(name: string): string` lowercase ASCII, hyphens, no leading or trailing hyphen.
+
+## index.ts
+
+Re-exports everything above plus `types.ts`.

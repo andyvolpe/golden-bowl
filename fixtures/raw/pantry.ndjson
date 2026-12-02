@@ -1,0 +1,77 @@
+{"id":"ap-flour","data":{"category":"baking","location":"pantry","name":"All purpose flour","par":900,"qty":2270,"tags":[],"unit":"g"}}
+{"id":"apple","data":{"category":"kids-lunch","location":"fridge","name":"Apples","par":4,"qty":6,"tags":["snack"],"unit":""}}
+{"id":"baby-carrots","data":{"category":"kids-lunch","location":"fridge","name":"Baby carrots","par":225,"qty":450,"tags":["snack"],"unit":"g"}}
+{"id":"bacon","data":{"category":"meat","location":"fridge","name":"Bacon","par":340,"qty":450,"tags":["breakfast"],"unit":"g"}}
+{"id":"baking-powder","data":{"category":"baking","location":"pantry","name":"Baking powder","par":100,"qty":250,"tags":[],"unit":"g"}}
+{"id":"baking-soda","data":{"category":"baking","location":"pantry","name":"Baking soda","par":200,"qty":450,"tags":[],"unit":"g"}}
+{"id":"bay-leaf","data":{"category":"spice","location":"pantry","name":"Bay leaves","par":12,"qty":40,"tags":[],"unit":""}}
+{"id":"beef-stock","data":{"category":"pantry","location":"pantry","name":"Beef stock","par":500,"qty":950,"tags":[],"unit":"ml"}}
+{"id":"black-pepper","data":{"category":"spice","location":"pantry","name":"Black peppercorns","par":60,"qty":170,"tags":[],"unit":"g"}}
+{"id":"bread-flour","data":{"category":"baking","location":"pantry","name":"Bread flour","par":900,"qty":0,"tags":[],"unit":"g"}}
+{"id":"brown-sugar","data":{"category":"baking","location":"pantry","name":"Light brown sugar","par":450,"qty":900,"tags":[],"unit":"g"}}
+{"id":"butter-unsalted","data":{"category":"dairy","location":"fridge","name":"Unsalted butter","par":227,"qty":454,"tags":["baking"],"unit":"g"}}
+{"id":"caraway","data":{"category":"spice","location":"pantry","name":"Caraway seed","par":20,"qty":40,"tags":[],"unit":"g"}}
+{"id":"carrot","data":{"category":"produce","location":"fridge","name":"Carrots","par":340,"qty":900,"tags":["kids-lunch"],"unit":"g"}}
+{"id":"celery","data":{"category":"produce","location":"fridge","name":"Celery","par":200,"qty":450,"tags":[],"unit":"g"}}
+{"id":"cheese-crackers","data":{"category":"kids-lunch","location":"pantry","name":"Cheese crackers","par":1,"qty":2,"tags":["snack"],"unit":"bag"}}
+{"id":"chicken-nuggets","data":{"category":"frozen","location":"freezer","name":"Chicken nuggets","par":1,"qty":1,"tags":["kids-lunch"],"unit":"bag"}}
+{"id":"chicken-stock","data":{"category":"pantry","location":"pantry","name":"Low sodium chicken stock","par":950,"qty":1900,"tags":[],"unit":"ml"}}
+{"id":"chicken-thigh","data":{"category":"meat","location":"fridge","name":"Bone-in chicken thighs and drumsticks","par":1360,"qty":1360,"tags":[],"unit":"g"}}
+{"id":"chives","data":{"category":"produce","location":"fridge","name":"Chives","par":1,"qty":1,"tags":["breakfast"],"unit":"bunch"}}
+{"id":"choc-chips","data":{"category":"baking","location":"pantry","name":"Semisweet chocolate chips","par":170,"qty":340,"tags":["snack"],"unit":"g"}}
+{"id":"cocoa","data":{"category":"baking","location":"pantry","name":"Dutch process cocoa","par":100,"qty":225,"tags":[],"unit":"g"}}
+{"id":"coffee","data":{"category":"breakfast","location":"pantry","name":"Coffee beans","par":340,"qty":340,"tags":[],"unit":"g"}}
+{"id":"crisp-rice","data":{"category":"baking","location":"pantry","name":"Crisp rice cereal","par":185,"qty":345,"tags":["snack"],"unit":"g"}}
+{"id":"dry-milk-powder","data":{"category":"baking","location":"pantry","name":"Nonfat dry milk powder","par":100,"qty":0,"tags":[],"unit":"g"}}
+{"id":"eggs","data":{"category":"dairy","location":"fridge","name":"Large eggs","par":6,"qty":18,"tags":["breakfast","baking"],"unit":""}}
+{"id":"flaky-salt","data":{"category":"spice","location":"pantry","name":"Flaky sea salt","par":50,"qty":120,"tags":[],"unit":"g"}}
+{"id":"frozen-peas","data":{"category":"frozen","location":"freezer","name":"Frozen peas","par":225,"qty":450,"tags":[],"unit":"g"}}
+{"id":"fruit-pouch","data":{"category":"kids-lunch","location":"pantry","name":"Fruit pouches","par":6,"qty":8,"tags":["snack"],"unit":""}}
+{"id":"garlic","data":{"category":"produce","location":"pantry","name":"Garlic","par":6,"qty":20,"tags":[],"unit":"clove"}}
+{"id":"ground-beef","data":{"category":"meat","location":"fridge","name":"Ground beef chuck, 80/20","par":450,"qty":900,"tags":[],"unit":"g"}}
+{"id":"ground-pork","data":{"category":"meat","location":"fridge","name":"Ground pork","par":450,"qty":0,"tags":[],"unit":"g"}}
+{"id":"heavy-cream","data":{"category":"dairy","location":"fridge","name":"Heavy cream","par":240,"qty":470,"tags":["baking"],"unit":"ml"}}
+{"id":"honey","data":{"category":"pantry","location":"pantry","name":"Honey","par":170,"qty":340,"tags":["breakfast"],"unit":"g"}}
+{"id":"hungarian-wax-pepper","data":{"category":"produce","location":"fridge","name":"Hungarian wax peppers","par":3,"qty":0,"tags":[],"unit":""}}
+{"id":"ice-cream","data":{"category":"frozen","location":"freezer","name":"Vanilla ice cream","par":950,"qty":1420,"tags":["dessert"],"unit":"ml"}}
+{"id":"jelly","data":{"category":"kids-lunch","location":"fridge","name":"Grape jelly","par":250,"qty":510,"tags":[],"unit":"g"}}
+{"id":"kids-cereal","data":{"category":"breakfast","location":"pantry","name":"Kids cereal","par":1,"qty":2,"tags":["kids-lunch"],"unit":"box"}}
+{"id":"kosher-salt","data":{"category":"spice","location":"pantry","name":"Diamond Crystal kosher salt","par":450,"qty":1360,"tags":[],"unit":"g"}}
+{"id":"lard","data":{"category":"pantry","location":"pantry","name":"Lard","par":200,"qty":0,"tags":[],"unit":"g"}}
+{"id":"lemon","data":{"category":"produce","location":"fridge","name":"Lemons","par":2,"qty":3,"tags":[],"unit":""}}
+{"id":"maple-syrup","data":{"category":"breakfast","location":"pantry","name":"Maple syrup","par":240,"qty":475,"tags":[],"unit":"ml"}}
+{"id":"marshmallow-mini","data":{"category":"baking","location":"pantry","name":"Mini marshmallows","par":340,"qty":680,"tags":["snack"],"unit":"g"}}
+{"id":"neutral-oil","data":{"category":"pantry","location":"pantry","name":"Neutral oil","par":300,"qty":950,"tags":[],"unit":"ml"}}
+{"id":"nutmeg","data":{"category":"spice","location":"pantry","name":"Whole nutmeg","par":2,"qty":6,"tags":[],"unit":""}}
+{"id":"nuts-mixed","data":{"category":"snack","location":"pantry","name":"Mixed nuts","par":225,"qty":450,"tags":[],"unit":"g"}}
+{"id":"oats","data":{"category":"breakfast","location":"pantry","name":"Rolled oats","par":450,"qty":1130,"tags":["baking"],"unit":"g"}}
+{"id":"olive-oil","data":{"category":"pantry","location":"pantry","name":"Olive oil","par":250,"qty":750,"tags":[],"unit":"ml"}}
+{"id":"orange-juice","data":{"category":"breakfast","location":"fridge","name":"Orange juice","par":950,"qty":1890,"tags":[],"unit":"ml"}}
+{"id":"pancetta","data":{"category":"meat","location":"fridge","name":"Pancetta","par":150,"qty":0,"tags":[],"unit":"g"}}
+{"id":"paprika-sweet","data":{"category":"spice","location":"pantry","name":"Sweet Hungarian paprika","par":80,"qty":0,"tags":[],"unit":"g"}}
+{"id":"parmigiano","data":{"category":"dairy","location":"fridge","name":"Parmigiano Reggiano","par":110,"qty":280,"tags":[],"unit":"g"}}
+{"id":"peanut-butter","data":{"category":"pantry","location":"pantry","name":"Peanut butter","par":400,"qty":800,"tags":["kids-lunch","snack"],"unit":"g"}}
+{"id":"popcorn-kernels","data":{"category":"snack","location":"pantry","name":"Popcorn kernels","par":400,"qty":900,"tags":[],"unit":"g"}}
+{"id":"potato","data":{"category":"produce","location":"pantry","name":"Yukon gold potatoes","par":900,"qty":2270,"tags":[],"unit":"g"}}
+{"id":"powdered-sugar","data":{"category":"baking","location":"pantry","name":"Powdered sugar","par":225,"qty":450,"tags":[],"unit":"g"}}
+{"id":"pretzels","data":{"category":"snack","location":"pantry","name":"Pretzels","par":1,"qty":1,"tags":[],"unit":"bag"}}
+{"id":"red-pepper-flake","data":{"category":"spice","location":"pantry","name":"Red pepper flakes","par":25,"qty":60,"tags":[],"unit":"g"}}
+{"id":"rice","data":{"category":"pantry","location":"pantry","name":"Long grain rice","par":450,"qty":900,"tags":[],"unit":"g"}}
+{"id":"salsa","data":{"category":"snack","location":"fridge","name":"Salsa","par":450,"qty":450,"tags":[],"unit":"g"}}
+{"id":"sandwich-bread","data":{"category":"kids-lunch","location":"pantry","name":"Sandwich bread","par":1,"qty":1,"tags":[],"unit":"loaf"}}
+{"id":"sharp-cheddar","data":{"category":"dairy","location":"fridge","name":"Sharp cheddar","par":170,"qty":340,"tags":["kids-lunch","breakfast"],"unit":"g"}}
+{"id":"sour-cream","data":{"category":"dairy","location":"fridge","name":"Full fat sour cream","par":240,"qty":480,"tags":[],"unit":"ml"}}
+{"id":"sourdough","data":{"category":"breakfast","location":"pantry","name":"Sourdough loaf","par":1,"qty":0,"tags":[],"unit":"loaf"}}
+{"id":"spatzle","data":{"category":"pantry","location":"pantry","name":"Bechtle spatzle","par":500,"qty":998,"tags":[],"unit":"g"}}
+{"id":"string-cheese","data":{"category":"kids-lunch","location":"fridge","name":"String cheese","par":6,"qty":12,"tags":["snack"],"unit":""}}
+{"id":"sugar","data":{"category":"baking","location":"pantry","name":"Granulated sugar","par":900,"qty":1800,"tags":[],"unit":"g"}}
+{"id":"tagliatelle","data":{"category":"pantry","location":"pantry","name":"Tagliatelle","par":500,"qty":500,"tags":[],"unit":"g"}}
+{"id":"tomato","data":{"category":"produce","location":"pantry","name":"Tomatoes","par":2,"qty":4,"tags":[],"unit":""}}
+{"id":"tomato-paste","data":{"category":"pantry","location":"pantry","name":"Double concentrate tomato paste","par":150,"qty":300,"tags":[],"unit":"g"}}
+{"id":"tortilla-chips","data":{"category":"snack","location":"pantry","name":"Tortilla chips","par":1,"qty":2,"tags":[],"unit":"bag"}}
+{"id":"vanilla","data":{"category":"baking","location":"pantry","name":"Vanilla extract","par":60,"qty":120,"tags":[],"unit":"ml"}}
+{"id":"white-wine","data":{"category":"pantry","location":"pantry","name":"Dry white wine","par":750,"qty":750,"tags":[],"unit":"ml"}}
+{"id":"whole-milk","data":{"category":"dairy","location":"fridge","name":"Whole milk","par":950,"qty":1890,"tags":["breakfast","baking"],"unit":"ml"}}
+{"id":"yeast","data":{"category":"baking","location":"pantry","name":"Instant yeast","par":50,"qty":0,"tags":[],"unit":"g"}}
+{"id":"yellow-onion","data":{"category":"produce","location":"pantry","name":"Yellow onions","par":450,"qty":1360,"tags":[],"unit":"g"}}
+{"id":"yogurt","data":{"category":"breakfast","location":"fridge","name":"Whole milk yogurt","par":450,"qty":907,"tags":["kids-lunch","snack"],"unit":"g"}}
