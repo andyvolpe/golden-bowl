@@ -14,18 +14,18 @@ const UNITS = [...UNIT_FAMILIES.mass, ...UNIT_FAMILIES.volume, ...UNIT_FAMILIES.
 const LEVEL_PACKAGES = ['jar', 'bottle', 'bag', 'box', 'can', 'tube']
 const CATEGORIES = PantryCategory.options
 
-export function AddItemSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AddItemSheet({ open, onClose, initialName }: { open: boolean; onClose: () => void; initialName?: string }) {
   return (
     <Sheet open={open} onClose={onClose} title="Add item">
-      <AddForm onClose={onClose} />
+      <AddForm key={initialName ?? ''} onClose={onClose} initialName={initialName} />
     </Sheet>
   )
 }
 
-function AddForm({ onClose }: { onClose: () => void }) {
+function AddForm({ onClose, initialName = '' }: { onClose: () => void; initialName?: string }) {
   const { upsert } = usePantry()
   const toast = useToast()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName)
   const [category, setCategory] = useState<PantryCategory>('pantry')
   const [location, setLocation] = useState<Location>('pantry')
   const [mode, setMode] = useState<TrackingMode>('quantity')

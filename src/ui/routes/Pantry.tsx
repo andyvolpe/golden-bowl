@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { levelFromQty } from '@core/index'
 import type { Location, PantryItem } from '@core/index'
 import { Button, Chip, Field, LevelButtons, MicroLabel, QuantityCell, Row, RowControl, RowLink, Stepper, StatusMarker } from '../components'
@@ -14,6 +15,18 @@ export function Pantry() {
   const [lowOnly, setLowOnly] = useState(() => new URLSearchParams(window.location.search).get('low') === '1')
   const [location, setLocation] = useState<Location | null>(null)
   const [adding, setAdding] = useState(false)
+  const [addName, setAddName] = useState('')
+  const routerLocation = useLocation()
+  const navigate = useNavigate()
+  const handedName = (routerLocation.state as { addItemName?: string } | null)?.addItemName
+
+  // "Track this" from the withdrawal sheet lands here with a name; open the sheet with it once.
+  useEffect(() => {
+    if (!handedName) return
+    setAddName(handedName)
+    setAdding(true)
+    navigate(routerLocation.pathname + routerLocation.search, { replace: true, state: null })
+  }, [handedName, navigate, routerLocation.pathname, routerLocation.search])
 
   const q = query.trim().toLowerCase()
   const visible = items.filter(
@@ -74,7 +87,7 @@ export function Pantry() {
         </section>
       ))}
 
-      <AddItemSheet open={adding} onClose={() => setAdding(false)} />
+      <AddItemSheet open={adding} initialName={addName} onClose={() => { setAdding(false); setAddName('') }} />
     </>
   )
 }
