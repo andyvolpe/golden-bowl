@@ -20,20 +20,26 @@ which reaches this app over MCP at `/mcp`.
 Do not break these without changing the architecture doc first.
 
 1. **`src/core/` is pure.** No I/O, no React, no database, no network, no `Date.now()`
-   in a function whose output is asserted. It is the only module with tests, and
-   it is imported by the SPA, the REST layer, and the MCP server alike.
+   in a function whose output is asserted. It carries the arithmetic test suite and
+   is imported by the SPA, the REST layer, and the MCP server alike. `services/`
+   carries the transaction suite (PGlite). Nothing else needs tests.
 2. **One implementation of the arithmetic.** Unit conversion, serving scaling,
    and gap analysis exist once, in `core/`. The MCP server exposes them as tools
    rather than letting Claude compute. If the UI and Claude ever disagree about
    whether there is enough chicken, that is a bug in one place.
-3. **Cross-family unit conversion is refused, never guessed.** Mass, volume, and
-   count do not interconvert. Return null and ask the owner.
+3. **Recipe amounts never convert across families, and the app never guesses a
+   density.** Mass, volume, and count do not interconvert. Return null and ask the
+   owner. A typical package size used for stock entry is a labelled default the
+   owner can see and correct, recorded in the adjustment's note, never a silent
+   conversion.
 4. **Countable units are whole.** Never 3.6 cloves of garlic. Never 1.2 tomatoes.
 5. **Grams for anything baked**, in the ingredient list and in the step bodies.
-6. **Withdrawal is confirmed, never silent.** Cooking proposes a plan; the owner
-   confirms it. Caps at actual stock, merges duplicate lines for one item, leaves
-   out-of-stock rows unchecked.
-7. **Every pantry quantity change writes a ledger row**, in the same transaction.
+6. **A cook's withdrawal is confirmed in the app, never silent.** Cooking proposes
+   a plan; the owner confirms it. Caps at actual stock, merges duplicate lines for
+   one item, leaves out-of-stock rows unchecked, never deducts a level-tracked
+   item. Writes arriving over MCP land directly, confirmed in chat (ADR 0006).
+7. **Every pantry quantity change writes a ledger row**, in the same transaction,
+   with a `source` (ui, mcp, seed) and a client-generated id that is unique.
    `pantry_adjustments` is append-only.
 8. **Status is never colour alone.** Dot plus text marker, always.
 9. **Transports are thin.** `/api/*` and `/mcp` both call `src/server/services/*`.
@@ -80,6 +86,10 @@ npm run seed        load fixtures/
   backgrounding.
 - Cook mode holds a Screen Wake Lock. A phone that sleeps mid-braise is the worst
   failure this app has.
+- `CONTEXT.md` is the glossary. Use its terms in code, tests, tickets, and copy.
+  `docs/adr/` records the decisions behind the invariants above.
+- Spices and condiments are tracked by level (full, half, low, out), not grams.
+  Precision where it pays, a glance where it does not.
 
 ## Agent skills
 
