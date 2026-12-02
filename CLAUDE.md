@@ -80,3 +80,17 @@ npm run seed        load fixtures/
   backgrounding.
 - Cook mode holds a Screen Wake Lock. A phone that sleeps mid-braise is the worst
   failure this app has.
+
+## Agent skills
+
+### Issue tracker
+
+Plane, workspace `deskmate`, project Golden Bowl (`BOWL`), via the Plane connector. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles, each a Plane label of the same name. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` at the root, ADRs in `docs/adr/`. See `docs/agents/domain.md`.
