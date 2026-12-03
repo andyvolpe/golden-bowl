@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p netlify/functions/tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "node --env-file=.env --import tsx scripts/seed.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",

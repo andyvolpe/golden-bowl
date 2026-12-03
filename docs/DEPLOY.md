@@ -21,8 +21,9 @@ https://goldenbowlapp.netlify.app, first deployed 3 December 2026.
    npm run seed
    ```
 
-   This applies the migrations in `src/server/db/migrations` and loads `fixtures/`. It is
-   safe to run again; recipes upsert by id and pantry items carry a `seed:` client id.
+   This reads `.env`, applies the migrations in `src/server/db/migrations` and loads
+   `fixtures/`. It is safe to run again; recipes upsert by id and pantry items carry a
+   `seed:` client id.
 4. **Site.** In Netlify, Add new project, Import from an existing project, GitHub, and
    choose this repository. Build settings are read from `netlify.toml`. Deploy.
 5. **Environment.** In the site's Environment variables, add `APP_PASSPHRASE`,
@@ -60,8 +61,10 @@ https://goldenbowlapp.netlify.app, first deployed 3 December 2026.
 ## Every change
 
 Commit to `main` and push. Netlify builds and publishes. A schema change also needs
-`npm run seed` (or any Drizzle migrate) run from your machine against `.env` before the
-push, since the deploy does not run migrations.
+`npm run seed` (which migrates, reading `.env`) run from your machine, since the deploy does
+not run migrations. Run it right after the push, while Netlify builds: the old build may
+read a column the migration drops, and the new build needs the columns it adds, so the
+window is the build time either way.
 
 ## Smoke test
 
