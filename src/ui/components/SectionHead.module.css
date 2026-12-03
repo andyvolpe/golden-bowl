@@ -1,22 +1,12 @@
 .head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 11px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--ink);
+  gap: 16px;
+  padding: 0 var(--row-inset) 10px;
+  border-bottom: 1px solid var(--rule-strong);
 }
-
-.linen {
-  border-bottom-color: var(--linen);
-}
-
-.label {
-  margin: 0;
-  color: var(--ink-3);
-}
-
-.note {
-  color: var(--ink-3);
-}
+.label { color: var(--ink-2); }
+.note { color: var(--ink-3); }
+.note a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+.note a:hover { color: var(--ink); }

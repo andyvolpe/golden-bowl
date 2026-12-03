@@ -1,15 +1,16 @@
 .pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
-  padding: 1px 9px;
-  font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.2;
   white-space: nowrap;
+  background: var(--paper-sunk);
+  color: var(--ink-2);
 }
-.neutral { background: var(--bone-sunk); color: var(--ink-2); }
-.brass { background: var(--brass-soft); color: var(--brass); }
-.sage { background: var(--sage-soft); color: var(--sage); }
-.amber { background: var(--amber-soft); color: var(--amber); }
-.clay { background: var(--clay-soft); color: var(--clay); }
+.fine { background: var(--fine-soft); color: var(--fine); }
+.low  { background: var(--low-soft);  color: var(--low); }
+.out  { background: var(--out-soft);  color: var(--out); }
+.moss { background: var(--moss-soft); color: var(--moss-ink); }

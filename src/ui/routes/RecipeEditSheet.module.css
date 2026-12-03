@@ -35,8 +35,8 @@
   display: grid;
   align-items: start;
   gap: var(--s-2);
-  padding: 8px 0;
-  border-bottom: 1px solid var(--linen);
+  padding: 8px var(--row-inset);
+  border-bottom: 1px solid var(--rule);
 }
 
 .editRow {
@@ -46,12 +46,12 @@
 
 .stepRow {
   grid-template-columns: 24px minmax(0, 1fr) auto;
-  padding: 14px 0;
+  padding: 14px var(--row-inset);
 }
 
 .num {
   padding-top: 9px;
-  color: var(--brass);
+  color: var(--moss);
 }
 
 .stepFields {
@@ -66,9 +66,9 @@
   width: 100%;
   min-height: 36px;
   padding: 0 var(--s-3);
-  background: var(--bone-raised);
+  background: var(--paper-raised);
   color: var(--ink);
-  border: 1px solid var(--linen);
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
   font-family: var(--sans);
   transition: border-color var(--dur-fast) ease-out;
@@ -86,7 +86,7 @@
 
 .timer {
   max-width: 18rem;
-  font-family: var(--mono);
+  font-family: var(--sans);
 }
 
 .line::placeholder,
@@ -96,15 +96,15 @@
 
 .line:focus-visible,
 .textarea:focus-visible {
-  border-color: var(--brass);
-  outline: 3px solid var(--brass-soft);
+  border-color: var(--moss);
+  outline: 3px solid var(--moss-soft);
   outline-offset: 0;
 }
 
 @media (pointer: coarse) {
   .line,
   .textarea {
-    font-size: var(--field-touch-size);
+    font-size: 16px;
     min-height: 44px;
   }
 }
@@ -119,8 +119,8 @@
   margin: 0;
   padding: var(--s-3) var(--s-4);
   list-style: none;
-  color: var(--amber);
-  background: var(--amber-soft);
+  color: var(--low);
+  background: var(--low-soft);
   border-radius: var(--radius);
   display: flex;
   flex-direction: column;

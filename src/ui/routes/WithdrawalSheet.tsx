@@ -134,10 +134,10 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
             Skip
           </Button>
           <Spacer />
-          <Button variant="quiet" bare onClick={onClose} disabled={busy}>
+          <Button variant="bare" onClick={onClose} disabled={busy}>
             Back
           </Button>
-          <Button variant="accent" onClick={() => void submit(false)} disabled={busy || !plan}>
+          <Button variant="primary" onClick={() => void submit(false)} disabled={busy || !plan}>
             <Icon name="check" />
             Withdraw and log
           </Button>
@@ -149,12 +149,12 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
           {loadError}
         </p>
       ) : !plan ? (
-        <p className={`t-small ${styles.message} ${page.meta}`}>Working out what you used.</p>
+        <p className={`t-small ${styles.message} ${page.muted}`}>Working out what you used.</p>
       ) : (
         <>
           {plan.lines.length > 0 ? (
             <section aria-labelledby="wd-qty" className={styles.group}>
-              <SectionHead id="wd-qty" as="h3" rule="linen">
+              <SectionHead id="wd-qty" as="h3">
                 Used from the pantry
               </SectionHead>
               <ul className={styles.list}>
@@ -208,7 +208,7 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
 
           {plan.levelLines.length > 0 ? (
             <section aria-labelledby="wd-level" className={styles.group}>
-              <SectionHead id="wd-level" as="h3" rule="linen">
+              <SectionHead id="wd-level" as="h3">
                 Running low on any of these?
               </SectionHead>
               <ul className={styles.list}>
@@ -233,7 +233,7 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
 
           {plan.untracked.length > 0 ? (
             <section aria-labelledby="wd-untracked" className={styles.group}>
-              <SectionHead id="wd-untracked" as="h3" rule="linen">
+              <SectionHead id="wd-untracked" as="h3">
                 Not tracked
               </SectionHead>
               <ul className={styles.list}>

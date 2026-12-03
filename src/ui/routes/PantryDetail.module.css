@@ -22,9 +22,9 @@
   column-gap: var(--s-7);
   row-gap: var(--s-4);
   margin: var(--s-6) 0 var(--s-7);
-  padding: 17px 0;
-  border-top: 1px solid var(--linen);
-  border-bottom: 1px solid var(--linen);
+  padding: 17px var(--row-inset);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 @media (max-width: 639px) {

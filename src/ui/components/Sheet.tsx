@@ -53,7 +53,7 @@ export function Sheet({ open, onClose, title, lede, foot, children, className }:
     >
       <div className={styles.frame}>
         <div className={styles.head}>
-          <h2 id={titleId} className={cx('t-display-3', styles.title)}>
+          <h2 id={titleId} className={cx('t-h2', styles.title)}>
             {title}
           </h2>
           {lede ? <p className={styles.lede}>{lede}</p> : null}

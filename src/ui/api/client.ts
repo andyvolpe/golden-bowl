@@ -35,7 +35,10 @@ export const newClientId = (): string => crypto.randomUUID()
 export type RecipeSummary = Pick<
   Recipe,
   'id' | 'title' | 'subtitle' | 'category' | 'servings' | 'timeTotal' | 'timeLabel' | 'tags' | 'origin'
->
+> & {
+  /** Gaps at the recipe's own servings, present when the list was asked for readiness. */
+  gaps?: Gap[]
+}
 export type AdjustResult = { item: PantryItem; adjustment: Adjustment; duplicate: boolean }
 export type FinishCookInput = {
   recipeId: string
@@ -125,8 +128,8 @@ export const api = {
     },
   },
   recipes: {
-    list: (opts: { category?: RecipeCategory; query?: string } = {}) =>
-      call<RecipeSummary[]>('GET', `recipes${qs(opts)}`),
+    list: (opts: { category?: RecipeCategory; query?: string; readiness?: boolean } = {}) =>
+      call<RecipeSummary[]>('GET', `recipes${qs({ ...opts, readiness: opts.readiness ? 1 : undefined })}`),
     get: (recipeId: string) => call<Recipe>('GET', `recipes/${id(recipeId)}`),
     save: (recipe: RecipeInput) =>
       call<{ recipe: Recipe; warnings: string[] }>('PUT', `recipes/${id(recipe.id)}`, recipe),

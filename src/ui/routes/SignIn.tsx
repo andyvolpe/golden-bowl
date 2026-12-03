@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError, api } from '../api/client'
 import { Button, Field } from '../components'
+import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
 import styles from './SignIn.module.css'
 
@@ -34,31 +35,33 @@ export function SignIn() {
 
   return (
     <div className={styles.wrap}>
-      <h1 className={`t-display-2 ${styles.mark}`}>
-        Golden Bowl
-        <span className={styles.dot} aria-hidden="true" />
-      </h1>
-      <p className={`t-lede ${styles.lede}`}>Enter the passphrase.</p>
-      <form className={styles.form} onSubmit={submit}>
-        <Field
-          ref={input}
-          label="Passphrase"
-          type="password"
-          autoFocus
-          autoComplete="current-password"
-          value={passphrase}
-          onChange={(e) => setPassphrase(e.target.value)}
-          aria-invalid={error ? true : undefined}
-        />
-        {error ? (
-          <p role="alert" className={`t-small ${styles.error}`}>
-            {error}
-          </p>
-        ) : null}
-        <Button type="submit" className={styles.submit} disabled={busy}>
-          Sign in
-        </Button>
-      </form>
+      <div className={styles.column}>
+        <h1 className={cx('t-h1', styles.mark)}>
+          Golden Bowl
+          <span className={styles.dot} aria-hidden="true" />
+        </h1>
+        <p className={cx('t-lede', styles.lede)}>The kitchen ledger.</p>
+        <form className={styles.form} onSubmit={submit}>
+          <Field
+            ref={input}
+            label="Passphrase"
+            type="password"
+            autoFocus
+            autoComplete="current-password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            aria-invalid={error ? true : undefined}
+          />
+          {error ? (
+            <p role="alert" className={cx('t-small', styles.error)}>
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" block disabled={busy}>
+            Sign in
+          </Button>
+        </form>
+      </div>
     </div>
   )
 }

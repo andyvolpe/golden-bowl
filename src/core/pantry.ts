@@ -70,6 +70,7 @@ export function ingredientStatus(
   const base = {
     ingredientPosition: ing.position,
     ingredientName: ing.name,
+    optional: ing.optional,
   }
   if (!item) return { ...base, status: 'untracked', shortfall: null, unit: null, manual: false }
   const st = status(item)
@@ -107,4 +108,25 @@ export function gaps(recipe: Recipe, items: PantryItem[], servings: number): Gap
         recipe.servings,
       ),
     )
+}
+
+export type Readiness = {
+  /** ready: every tracked ingredient is there. short: some are not. unknown: nothing short, but a line cannot be checked. */
+  state: 'ready' | 'short' | 'unknown'
+  /** Lines that are out, or short of the needed amount. */
+  short: Gap[]
+  /** Lines the app cannot check: a cross-family unit it refuses to guess. */
+  unknown: Gap[]
+}
+
+/**
+ * The one sentence the home screen says about a recipe, derived from its gaps. Untracked
+ * ingredients (no pantry link) and optional ones do not count either way; a low item with
+ * enough for this cook is ready. Null and "ask the owner" stay distinct from ready and short.
+ */
+export function readiness(gaps: Gap[]): Readiness {
+  const counted = gaps.filter((g) => !g.optional)
+  const short = counted.filter((g) => g.status === 'out' || g.shortfall !== null)
+  const unknown = counted.filter((g) => g.manual && !short.includes(g))
+  return { state: short.length > 0 ? 'short' : unknown.length > 0 ? 'unknown' : 'ready', short, unknown }
 }

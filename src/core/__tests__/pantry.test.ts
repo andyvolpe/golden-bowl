@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillRatio, gaps, ingredientStatus, status } from '../pantry'
+import { fillRatio, gaps, ingredientStatus, readiness, status } from '../pantry'
 import { item, loadPantry, loadRecipes } from './helpers'
 
 describe('status', () => {
@@ -85,5 +85,31 @@ describe('ingredientStatus', () => {
     expect(ingredientStatus(ing, garlic, 10, 10)).toMatchObject({ status: 'have', shortfall: null })
     const empty = { ...garlic, qty: 0 }
     expect(ingredientStatus(ing, empty, 10, 10)).toMatchObject({ status: 'out', shortfall: 1, unit: 'head' })
+  })
+})
+
+describe('readiness', () => {
+  const recipe = loadRecipes()['chicken-paprikash']!
+  const pantry = loadPantry()
+
+  it('is short when any line is out or under the needed amount', () => {
+    const r = readiness(gaps(recipe, pantry, 10))
+    expect(r.state).toBe('short')
+    expect(r.short.some((g) => g.ingredientName.includes('paprika'))).toBe(true)
+  })
+  it('is ready when every tracked line is there, ignoring untracked and optional ones', () => {
+    const r = readiness([
+      { ingredientPosition: 0, ingredientName: 'salt', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false },
+      { ingredientPosition: 1, ingredientName: 'flour', status: 'low', shortfall: null, unit: 'g', manual: false, optional: false },
+      { ingredientPosition: 2, ingredientName: 'chives', status: 'out', shortfall: 1, unit: '', manual: false, optional: true },
+    ])
+    expect(r).toMatchObject({ state: 'ready', short: [], unknown: [] })
+  })
+  it('is unknown, not ready, when a line cannot be checked', () => {
+    const r = readiness([
+      { ingredientPosition: 0, ingredientName: 'cream', status: 'have', shortfall: null, unit: 'ml', manual: true, optional: false },
+    ])
+    expect(r.state).toBe('unknown')
+    expect(r.unknown).toHaveLength(1)
   })
 })

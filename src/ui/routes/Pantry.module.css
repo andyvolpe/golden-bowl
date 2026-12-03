@@ -1,181 +1,45 @@
-.error {
-  margin: var(--s-4) 0 0;
-  color: var(--clay);
-}
-
-/* ---- add row: one line on desktop, wraps under 760px ---- */
-
-.addRow {
-  display: grid;
-  grid-template-columns: minmax(0, 2.2fr) 84px 96px 72px minmax(0, 1fr) auto;
+.quick {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  align-items: center;
-  margin-bottom: var(--s-6);
+  margin-bottom: 20px;
 }
-
-.addActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* On the phone the quick row is name and Add; everything else lives in More options. */
-@media (max-width: 759px) {
-  .addRow {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .addQty,
-  .addUnit,
-  .addPar,
-  .addCategory {
-    display: none;
-  }
-}
-
-/* ---- table ---- */
-
-.group {
-  margin-top: var(--s-6);
-}
-
-.group:first-of-type {
-  margin-top: 0;
-}
-
-.table {
-  display: flex;
-  flex-direction: column;
-}
-
-.table .item {
-  grid-template-columns: 4.5rem minmax(0, 1fr) 54px auto 3.2rem 72px;
-  column-gap: 14px;
-  padding-block: 11px;
-}
-
-.status {
-  display: flex;
-}
-
-.name {
-  font-size: 14px;
-  font-weight: 520;
-  line-height: 1.4;
-  color: var(--ink);
+.quickInput {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* The bar, stepper and unit are columns of the row on desktop, one line of their own on the phone. */
-.meter {
-  display: contents;
-}
-
-.bar,
-.barSlot {
-  display: block;
-  width: 54px;
-  height: 3px;
-}
-
-.bar {
-  background: var(--bone-sunk);
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.fill {
-  display: block;
-  height: 100%;
-  background: var(--ink-3);
-}
-
-.have { background: var(--sage); }
-.low { background: var(--amber); }
-.out { background: var(--clay); }
-
-.unit {
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.levelText {
-  grid-column: 4 / 6;
-  color: var(--ink-2);
-  text-transform: capitalize;
-}
-
-.qtyInput {
-  appearance: none;
-  width: 6ch;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  background: var(--paper-raised);
   color: var(--ink);
-  font-family: var(--mono);
-  font-size: 12.5px;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  border-radius: var(--radius);
+  font-size: 15px;
 }
+.quickInput::placeholder { color: var(--ink-3); }
+.quickInput:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 
-.qtyInput:focus-visible {
-  outline-offset: 0;
+.group { margin-top: 32px; }
+.group:first-of-type { margin-top: 0; }
+
+.row {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 4px 16px;
+  padding: 9px var(--row-inset);
 }
+.name { font-size: 15px; font-weight: 500; color: var(--ink); }
+.status { font-size: 12.5px; }
+.qty { color: var(--ink-2); font-size: 14px; min-width: 64px; text-align: right; }
+.level { text-transform: capitalize; }
+.stepperSlot { min-width: 70px; display: flex; justify-content: flex-end; }
 
+@media (max-width: 599px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; padding: 10px var(--row-inset); }
+  .name { grid-column: 1; grid-row: 1; }
+  .status { grid-column: 1; grid-row: 2; justify-self: start; }
+  .qty { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 0; }
+  .stepperSlot { grid-column: 3; grid-row: 1 / span 2; align-self: center; min-width: 0; }
+  .row:not(.rowFlag) .status { display: none; }
+}
 @media (pointer: coarse) {
-  .qtyInput {
-    font-size: var(--field-touch-size);
-  }
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity var(--dur-fast) ease-out;
-}
-
-.item:hover .actions,
-.item:focus-within .actions {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .actions {
-    opacity: 1;
-  }
-}
-
-@media (max-width: 759px) {
-  .table .item {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'status name actions'
-      'meter meter meter';
-    row-gap: 8px;
-    column-gap: 12px;
-  }
-  .item .status { grid-area: status; }
-  .item .name { grid-area: name; }
-  .item .actions {
-    grid-area: actions;
-    opacity: 1;
-  }
-  .item .meter {
-    grid-area: meter;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
-  .levelText {
-    grid-column: auto;
-  }
-  .barSlot {
-    display: none;
-  }
+  .quickInput { min-height: 46px; }
 }

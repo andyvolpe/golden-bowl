@@ -1,49 +1,33 @@
-.greeting {
-  margin: var(--s-6) 0 var(--s-6);
-  font-weight: 400;
-  color: var(--ink);
-}
+.home { display: flex; flex-direction: column; }
 
-.doors {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--linen);
-  max-width: 720px;
-}
+.date { margin-bottom: 28px; }
+.dateLine { margin-top: 8px; color: var(--ink); }
 
-.doors .door {
-  grid-template-columns: 20px minmax(0, 1fr) 16px;
-  column-gap: 20px;
-  padding-block: 22px;
-  min-height: 72px;
+.panel {
+  padding: 24px 22px 22px;
+  border-radius: 6px;
+  background: var(--paper-sunk);
 }
+.panelQuiet { min-height: 180px; }
+.panelLive { background: var(--moss-soft); }
+.panelLabel { margin-bottom: 10px; }
+.panelLive .panelLabel { color: var(--moss-ink); }
+.panelTitle { display: block; color: var(--ink); }
+a.panelTitle:hover { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 4px; }
+.panelMeta { margin-top: 6px; color: var(--ink-2); }
+.panelStatus { margin-top: 14px; font-size: 14px; }
+.panelActions { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
 
-.icon {
-  color: var(--ink-2);
+.lowRow { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 14px; padding: 8px var(--row-inset); }
+.lowName { font-size: 15px; font-weight: 500; color: var(--ink); }
+.lowQty { color: var(--ink-3); min-width: 56px; text-align: right; }
+.more { margin-top: 12px; color: var(--ink-3); }
+.more a { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+
+@media (min-width: 900px) {
+  .panel { padding: 32px 32px 30px; }
 }
-
-.text {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.label {
-  font-family: var(--serif);
-  font-variation-settings: "WONK" 0, "SOFT" 30;
-  font-size: 20px;
-  line-height: 1.25;
-  letter-spacing: -0.012em;
-  color: var(--ink);
-}
-
-.sub {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.chevron {
-  color: var(--ink-3);
+@media (max-width: 420px) {
+  .lowRow { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .lowQty { display: none; }
 }

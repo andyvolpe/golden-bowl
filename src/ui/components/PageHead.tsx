@@ -1,27 +1,30 @@
 import type { ReactNode } from 'react'
 import { cx } from '../lib/cx'
+import { MicroLabel } from './MicroLabel'
 import styles from './PageHead.module.css'
 
 type Props = {
-  /** "The library", "The pantry", "The list". */
-  title: string
+  title: ReactNode
   lede?: ReactNode
-  /** A button on the same baseline at the right. */
+  /** Small tracked caps above the title. */
+  eyebrow?: ReactNode
+  /** One control at the right of the title, for example a plus icon button. */
   action?: ReactNode
-  eyebrow?: string
   className?: string
 }
 
-/** Every list page opens with this: Fraunces title, serif lede, optional action. Section 8.2. */
-export function PageHead({ title, lede, action, eyebrow, className }: Props) {
+/** The top of every page: eyebrow, serif title, optional lede and one action. */
+export function PageHead({ title, lede, eyebrow, action, className }: Props) {
   return (
-    <div className={cx(styles.head, className)}>
-      <div className={styles.text}>
-        {eyebrow ? <span className={cx('t-micro', styles.eyebrow)}>{eyebrow}</span> : null}
-        <h1 className={cx('t-display-1', styles.title)}>{title}</h1>
-        {lede ? <p className={cx('t-lede', styles.lede)}>{lede}</p> : null}
+    <header className={cx(styles.head, className)}>
+      <div className={styles.row}>
+        <div className={styles.text}>
+          {eyebrow ? <MicroLabel as="p" className={styles.eyebrow}>{eyebrow}</MicroLabel> : null}
+          <h1 className={cx('t-h1', styles.title)}>{title}</h1>
+        </div>
+        {action ? <div className={styles.action}>{action}</div> : null}
       </div>
-      {action ? <div className={styles.action}>{action}</div> : null}
-    </div>
+      {lede ? <p className={cx('t-lede', styles.lede)}>{lede}</p> : null}
+    </header>
   )
 }

@@ -1,9 +1,8 @@
 .toolbar {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 18px;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
 }
 
 .chips {
@@ -12,7 +11,7 @@
   flex-wrap: wrap;
 }
 
-@media (max-width: 759px) {
+@media (max-width: 899px) {
   .chips {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -21,7 +20,5 @@
     padding-inline: var(--gutter);
     width: calc(100% + 2 * var(--gutter));
   }
-  .chips::-webkit-scrollbar {
-    display: none;
-  }
+  .chips::-webkit-scrollbar { display: none; }
 }

@@ -1,22 +1,25 @@
 .bar {
   position: sticky;
-  bottom: 0;
+  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px));
   z-index: 10;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-  margin: 42px calc(-1 * var(--gutter)) -120px;
-  padding: 14px var(--gutter) calc(14px + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--bone) 94%, transparent);
-  -webkit-backdrop-filter: blur(12px);
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin: 40px calc(-1 * var(--gutter)) 0;
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(12px);
-  border-top: 1px solid var(--linen-strong);
+  -webkit-backdrop-filter: blur(12px);
 }
 
-@media (max-width: 759px) {
-  .bar {
-    margin: 34px calc(-1 * var(--gutter)) -96px;
-    padding-bottom: calc(68px + env(safe-area-inset-bottom));
-  }
+/* On a phone the first action takes the slack so the bar stays one line. */
+@media (max-width: 599px) {
+  .bar > :first-child { flex: 1 1 auto; }
+  .bar > * { min-width: 0; }
+}
+
+@media (min-width: 900px) {
+  .bar { bottom: 0; }
 }

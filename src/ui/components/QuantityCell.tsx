@@ -4,12 +4,11 @@ import styles from './QuantityCell.module.css'
 
 type Props = {
   children: ReactNode
-  /** brass for positive deltas, muted for secondary text. */
-  tone?: 'ink' | 'brass' | 'muted'
+  tone?: 'ink' | 'moss' | 'muted'
   className?: string
 }
 
-/** Monospaced tabular amount, right aligned, with a fixed minimum width so columns align. */
+/** Tabular amount, right aligned. */
 export function QuantityCell({ children, tone = 'ink', className }: Props) {
-  return <span className={cx('t-quantity', styles.cell, styles[tone], className)}>{children}</span>
+  return <span className={cx('t-num', styles.cell, styles[tone], className)}>{children}</span>
 }

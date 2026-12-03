@@ -17,7 +17,10 @@ import { iso, toPantryItem } from './shared'
 export type RecipeSummary = Pick<
   Recipe,
   'id' | 'title' | 'subtitle' | 'category' | 'servings' | 'timeTotal' | 'timeLabel' | 'tags' | 'origin'
->
+> & {
+  /** Gaps at the recipe's own servings against the live pantry. Only with `readiness`. */
+  gaps?: Gap[]
+}
 
 async function loadRecipe(db: Db, id: string): Promise<Recipe | null> {
   const [r] = await db.select().from(recipes).where(eq(recipes.id, id))
@@ -111,7 +114,9 @@ async function forCooking(db: Db, id: string, servings: number | undefined) {
 
 export function createRecipesService(db: Db) {
   return {
-    async list(opts: { category?: Recipe['category']; query?: string } = {}): Promise<RecipeSummary[]> {
+    async list(
+      opts: { category?: Recipe['category']; query?: string; readiness?: boolean } = {},
+    ): Promise<RecipeSummary[]> {
       const rows = await db.select().from(recipes).orderBy(asc(recipes.title))
       let out: RecipeSummary[] = rows.map((r) => ({
         id: r.id,
@@ -133,6 +138,16 @@ export function createRecipesService(db: Db) {
             (r.subtitle ?? '').toLowerCase().includes(q) ||
             r.tags.some((t) => t.toLowerCase().includes(q)),
         )
+      }
+      if (opts.readiness && out.length > 0) {
+        // One pantry read, one gap analysis per recipe, in core. The UI never computes this.
+        const itemRows = await db.select().from(pantryItems).where(isNull(pantryItems.archivedAt))
+        const items = itemRows.map(toPantryItem)
+        const full = await Promise.all(out.map((r) => loadRecipe(db, r.id)))
+        out = out.map((r, i) => {
+          const recipe = full[i]
+          return recipe ? { ...r, gaps: coreGaps(recipe, items, recipe.servings) } : r
+        })
       }
       return out
     },

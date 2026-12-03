@@ -2,31 +2,29 @@ import type { StockStatus } from '@core/index'
 import { cx } from '../lib/cx'
 import styles from './StatusMarker.module.css'
 
-const WORD: Record<StockStatus, string | null> = {
-  have: null,
-  low: 'LOW',
-  out: 'NEED',
-  untracked: null,
-}
+export type MarkerStatus = StockStatus | 'unknown'
 
-const LABEL: Record<StockStatus, string> = {
+const WORD: Record<MarkerStatus, string> = {
   have: 'In stock',
   low: 'Low',
-  out: 'Need',
+  out: 'Out',
   untracked: 'Not tracked',
+  unknown: 'Can’t tell',
 }
 
-/** A 7px dot plus a text marker. Never colour alone (CLAUDE.md invariant 8). */
-export function StatusMarker({ status, className }: { status: StockStatus; className?: string }) {
-  const word = WORD[status]
+type Props = {
+  status: MarkerStatus
+  /** Replace the default word, for example "All here" or "Short 2". */
+  word?: string
+  className?: string
+}
+
+/** A 7px dot and a word, always both (invariant 8). */
+export function StatusMarker({ status, word, className }: Props) {
   return (
-    <span role="img" aria-label={LABEL[status]} className={cx(styles.marker, styles[status], className)}>
+    <span className={cx(styles.marker, styles[status], className)}>
       <span className={styles.dot} aria-hidden="true" />
-      {word ? (
-        <span className={cx('t-micro', styles.word)} aria-hidden="true">
-          {word}
-        </span>
-      ) : null}
+      <span className={styles.word}>{word ?? WORD[status]}</span>
     </span>
   )
 }

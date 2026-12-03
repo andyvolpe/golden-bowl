@@ -125,6 +125,7 @@ async function route(
         await s.recipes.list({
           category: query(url, 'category', RecipeCategory),
           query: query(url, 'query', z.string()),
+          readiness: url.searchParams.get('readiness') === '1',
         }),
       )
     }

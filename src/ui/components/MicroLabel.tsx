@@ -1,19 +1,10 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ElementType } from 'react'
 import { cx } from '../lib/cx'
-import styles from './MicroLabel.module.css'
 
-type Props = {
-  as?: 'div' | 'span' | 'h2' | 'h3' | 'p'
-  id?: string
-  className?: string
-  children: ReactNode
-}
+type Props<T extends ElementType> = { as?: T; className?: string } & Omit<ComponentProps<T>, 'as' | 'className'>
 
-/** Technical register label, above every field and section. */
-export function MicroLabel({ as: Tag = 'div', id, className, children }: Props) {
-  return (
-    <Tag id={id} className={cx('t-micro', styles.label, className)}>
-      {children}
-    </Tag>
-  )
+/** Small tracked caps in the second ink. Section labels, field labels, eyebrows. */
+export function MicroLabel<T extends ElementType = 'span'>({ as, className, ...rest }: Props<T>) {
+  const Tag = (as ?? 'span') as ElementType
+  return <Tag className={cx('t-caps', className)} {...rest} />
 }

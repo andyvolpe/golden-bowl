@@ -4,6 +4,9 @@ export type IconName =
   | 'home' | 'book' | 'jar' | 'list' | 'cart' | 'search' | 'chevron' | 'chevronLeft'
   | 'clock' | 'check' | 'plus' | 'minus' | 'x' | 'trash' | 'flame' | 'play' | 'pause'
   | 'reset' | 'copy' | 'edit' | 'low' | 'spark'
+  | 'bowl'
+  | 'dots'
+  | 'arrowRight'
 
 /**
  * The prototype's line icons redrawn on a 24 grid at stroke 1.5, the weight of a hairline
@@ -33,6 +36,9 @@ const PATHS: Record<IconName, string[]> = {
   copy: ['M8.5 8.5h12v12h-12z', 'M15.5 5.5h-9a2 2 0 0 0-2 2v9'],
   edit: ['M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z'],
   low: ['M12 20.5a8.5 8.5 0 1 1 0-17 8.5 8.5 0 0 1 0 17z', 'M8 15h8'],
+  bowl: ['M3.5 10.5h17a8.5 8.5 0 0 1-17 0z', 'M8.5 19.5h7', 'M12 3.5v3', 'M8.5 5l1 2', 'M15.5 5l-1 2'],
+  dots: ['M5 12a0.5 0.5 0 1 0 0.01 0', 'M12 12a0.5 0.5 0 1 0 0.01 0', 'M19 12a0.5 0.5 0 1 0 0.01 0'],
+  arrowRight: ['M4 12h16', 'm13 5 7 7-7 7'],
   spark: ['M12 2.5 13.8 8 19 9.8 13.8 11.6 12 17 10.2 11.6 5 9.8 10.2 8Z', 'M18.5 15.5 19.4 18l2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9Z'],
 }
 

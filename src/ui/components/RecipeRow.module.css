@@ -1,0 +1,5 @@
+.row { grid-template-columns: minmax(0, 1fr) auto; padding: 16px var(--row-inset); }
+.text { display: flex; flex-direction: column; gap: 4px; }
+.title { color: var(--ink); }
+.meta { color: var(--ink-3); }
+.marker { align-self: center; }

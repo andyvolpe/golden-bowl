@@ -1,389 +1,275 @@
 # Golden Bowl: design system
 
-Direction: **extreme Nordic minimalism with a touch of Joanna Gaines.**
+Direction: **a kitchen ledger on warm paper.** Nordic restraint in the structure,
+Magnolia warmth in the temperature, and the whole thing built around one
+question: *what can I cook tonight?*
+
+Research behind this: `reports/Nordic Magnolia app UI direction.md`. Read it
+once. This document is the part of it that became rules.
 
 ---
 
-## 1. The brief, resolved
+## 1. What the interface is for
 
-These two references pull in opposite directions, which is what makes the
-combination interesting and also what makes it easy to get wrong.
+The owner opens the app in three situations, in this order of frequency:
 
-**Nordic minimalism** (Norm Architects, Frama, Vipp, Audo) supplies the
-**structure**: uncomfortable amounts of negative space, hairline rules instead of
-containers, no shadows, no cards, typography carrying the entire hierarchy, small
-precise technical labels, material honesty.
+1. **Early evening, deciding.** Is there a dinner I can make without a trip?
+2. **Mid-cook, hands dirty.** What is the next step, and what goes in it?
+3. **After shopping or cooking, settling up.** Correct the pantry, clear the list.
 
-**Joanna Gaines** supplies the **temperature**: warm neutrals rather than cold
-white, soft black rather than true black, aged brass rather than a saturated
-accent, a serif with a little age in it, muted sage and clay.
+Every screen serves one of these. The first tab answers the first question
+before the owner scrolls. Cook mode answers the second at arm's length. The
+pantry and the list are the ledger, and they look like one.
 
 ### The governing rule
 
-> Warmth enters through colour temperature, one serif, and one accent.
-> Never through ornament, texture, motif, or depth.
+> The data is the design. Type carries the hierarchy, rules carry the structure,
+> colour says one thing at a time.
 
-**The test:** desaturate the interface and it should read as purely Nordic. If
-removing the colour leaves behind farmhouse styling, the Gaines contribution has
-been applied to form instead of hue, and it is wrong.
+**The test:** take away every colour and the app still works and still looks
+finished. Take away every rule and the type alone still groups correctly. If a
+box, a shadow or a tint is doing a job that a rule or a weight could do, use the
+rule or the weight.
 
-"A touch of" is a real constraint. The Gaines contribution is roughly four
-decisions, listed in section 2.5, and nothing beyond them.
+### Banned
 
-### Explicitly banned
-
-Shiplap or any wood or paper texture. Script, handwritten, or "rustic" display
-faces. Drop shadows used as depth. Gradients. Stacks of rounded-corner cards.
-Emoji in the interface. Styled-kitchen photography. The farmhouse copy register
-("Gather", "Farm Fresh", "Made with love"). Any border radius between 3px and a
-full pill.
+Photographs of food. Cards as a default container. Drop shadows for depth
+(the sheet has one, nothing else does). Gradients. Textures. Emoji in the
+interface. More than one accent. Script or "rustic" display faces. Dashes in copy.
+Any radius between 4px and a full pill. Status by colour alone.
 
 ---
 
 ## 2. Tokens
 
-### 2.1 Colour, light
+The source of truth is `src/ui/tokens.css`. The values are repeated here so a
+reviewer can check a screen against the doc without opening the file.
 
-```css
---bone:          #F7F4EF;  /* ground. warm off-white, never #FFF */
---bone-sunk:     #EFEAE2;  /* recessed: group headers, footers */
---bone-raised:   #FFFDFA;  /* sheets, inputs. the only near-white */
---linen:         #E2DBD0;  /* hairline rules */
---linen-strong:  #CFC6B8;  /* input borders, pressed states */
+### 2.1 Paper and ink, light
 
---ink:           #211F1C;  /* soft warm charcoal. never #000 */
---ink-2:         #57514A;  /* secondary text */
---ink-3:         #8B8278;  /* tertiary, micro-labels */
+| Token | Value | Use |
+| --- | --- | --- |
+| `--paper` | `#F2F0E9` | the page |
+| `--paper-sunk` | `#E9E6DD` | a recessed panel: the Tonight panel, a hover, a selected row |
+| `--paper-raised` | `#F9F8F4` | inputs, the sheet, menus |
+| `--rule` | `#DCD8CD` | every hairline |
+| `--rule-strong` | `#C6C1B3` | input borders, section heads, the chip border |
+| `--ink` | `#2B2D2F` | titles, names, primary text |
+| `--ink-2` | `#5F6264` | secondary text, meta lines |
+| `--ink-3` | `#8E9193` | captions, placeholders, disabled |
 
---brass:         #85632F;  /* the single accent. aged, not saturated */
---brass-soft:    #F0E8D8;  /* accent tint background */
+Warm off whites from the Magnolia Home paint ramp, soft near black for ink.
+Never `#FFF`, never `#000`.
 
---sage:          #5E6F58;  /* in stock */
---amber:         #7E5A14;  /* running low */
---clay:          #9C4A33;  /* out of stock, and the warm alarm */
---sage-soft:     #E9EDE6;
---amber-soft:    #F5EEDC;
---clay-soft:     #F6E6E1;
-```
+### 2.2 The one accent, and the status colours
 
-### 2.2 Colour, dark
+| Token | Value | Use |
+| --- | --- | --- |
+| `--moss` | `#556647` | the primary button, the active rail icon, the cook progress, the list badge |
+| `--moss-ink` | `#3F4D34` | the primary button pressed |
+| `--moss-soft` | `#E2E6D8` | the resume panel, a selected check |
+| `--fine` | `#556647` | status: in stock, all here |
+| `--low` | `#8F6A1E` | status: low, short |
+| `--out` | `#9A4A36` | status: out, error, destructive |
+| `--*-soft` | | the pill background for each |
 
-Dark mode is warm-dark, not blue-black. The ink inverts; the hue does not cool.
+Moss is spent on the primary action and the live thing only. If a screen has
+two moss elements that are not the same action, one of them is wrong.
 
-```css
---bone:          #171511;
---bone-sunk:     #1E1C17;
---bone-raised:   #1C1A15;
---linen:         #332F28;
---linen-strong:  #454036;
+### 2.3 Dark
 
---ink:           #EFEAE1;
---ink-2:         #A8A096;
---ink-3:         #786F65;
+The dark theme is the same ledger at night, not an inversion. Paper goes to
+`#1A1A18`, ink to `#EBE9E2`, and every status colour lifts so the dot reads on
+dark paper. Values are in the `prefers-color-scheme: dark` block in
+`tokens.css`. No component may set a colour outside the token set, so dark
+mode never needs a per-component override.
 
---brass:         #C9A063;
---brass-soft:    #2A2114;
+### 2.4 Type
 
---sage:          #93A88C;
---amber:         #D4A54A;
---clay:          #D98268;
---sage-soft:     #1D241B;
---amber-soft:    #272013;
---clay-soft:     #2B1B17;
-```
+Two faces. **Fraunces** (variable, `SOFT 20`, `WONK 0`) for anything that
+names a thing or sets the scene. **Inter** (variable, tabular figures on) for
+everything that is read for information.
 
-Every foreground token above clears **4.5:1 against its ground** in both themes.
-Brass on bone is 5.06:1, sage 4.97:1, clay 5.60:1, amber 5.77:1. These were
-chosen at those ratios deliberately. If a value is adjusted for taste, re-check
-it before committing.
-
-### 2.3 Type
-
-```css
---serif: 'Fraunces', ui-serif, 'Iowan Old Style', Palatino, Georgia, serif;
---sans:  'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-         system-ui, sans-serif;
---mono:  ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
-```
-
-**Fraunces** is the one real decision here. It is a variable serif with `SOFT`
-and `WONK` axes, which means it can be dialled to exactly this brief: set
-`WONK 0` and a low-to-moderate `SOFT` and it is a crisp transitional serif that
-carries age and warmth without tipping into novelty. That is the Gaines
-contribution expressed as a typeface rather than as decoration.
-
-Self-host the variable file. If webfonts are unwanted, the `ui-serif` fallback
-chain is honest and costs nothing, and the system is designed to survive it.
-
-Scale, restrained on purpose:
-
-| Token | Size | Line height | Tracking | Face |
-| --- | --- | --- | --- | --- |
-| `display-1` | `clamp(36px, 5.5vw, 56px)` | 1.03 | -0.025em | serif |
-| `display-2` | `clamp(26px, 3.6vw, 36px)` | 1.10 | -0.018em | serif |
-| `display-3` | 22px | 1.22 | -0.012em | serif |
-| `lede` | 17px | 1.52 | 0 | serif |
-| `body` | 15px | 1.60 | 0 | sans |
-| `body-cook` | `clamp(17px, 2vw, 19px)` | 1.68 | 0 | sans |
-| `small` | 13px | 1.50 | 0 | sans |
-| `micro` | 10.5px | 1.40 | **0.14em**, uppercase, 650 | sans |
-| `quantity` | 12.5px | 1.40 | -0.02em, **tabular-nums** | mono |
-
-Two deliberate moves:
-
-- **`micro`** is the technical register. Small, letterspaced, uppercase labels
-  are what keep a warm palette from reading soft. Use them for every field label
-  and section header. They are the Nordic counterweight.
-- **`quantity`** is monospaced with tabular figures, so every amount in the
-  ingredient column aligns into a true column. This is functional, not stylistic,
-  and it is the detail that makes the app read as an instrument.
-
-### 2.4 Space, line, form
-
-```css
---s-1: 4px;  --s-2: 8px;   --s-3: 12px;  --s-4: 16px;
---s-5: 24px; --s-6: 32px;  --s-7: 48px;  --s-8: 72px;  --s-9: 112px;
-```
-
-8px base, but **the whole point is to live at the large end.** Section rhythm is
-48 and 72, not 16 and 24. Page top padding is 72 on desktop. If a layout looks
-too empty, it is probably correct.
-
-- **Rules, not containers.** 1px `--linen`. A list is rows separated by hairlines.
-  There are no cards in this app.
-- **No shadows**, with exactly one exception: the modal sheet, and its shadow is
-  warm-tinted rather than grey.
-- **Radius: 2px.** Pills are `999px`. Nothing exists in between.
-- **Measure:** 66ch for prose, 38ch for the ingredient column, 60ch for cook-mode
-  step bodies.
-- **Asymmetry is allowed.** A recipe header sitting hard left in a wide field of
-  bone is correct Nordic layout, not an unbalanced one.
-
-### 2.5 The four Gaines moves
-
-The complete inventory. Nothing else in the system is warm by intent.
-
-1. The ground is **bone**, not white.
-2. Ink is **soft warm charcoal**, never pure black.
-3. One accent: **aged brass**, not a saturated brand colour.
-4. The display serif has **a little age and softness** (Fraunces, low wonk).
-
----
-
-## 3. Components
-
-Each is a hairline-and-type construction. None uses a border on all four sides.
-
-| Component | Construction |
-| --- | --- |
-| **Rule** | 1px `--linen`. The primary structural device. |
-| **Micro-label** | `micro` token, `--ink-3`. Above every field and section. |
-| **Row** | Grid, hairline bottom, 11 to 17px vertical padding. Hover washes `--bone-sunk` and reveals a 2px brass bar at the left edge. |
-| **Quantity cell** | `quantity` token, right-aligned, fixed min-width so columns align. |
-| **Status marker** | A 7px dot **plus a text marker**. Never colour alone. See section 4. |
-| **Pill** | 999px, tinted soft background, 11px 600 weight. Status and counts only. |
-| **Chip** | 999px, 1px `--linen` outline. Filters. Selected state fills `--ink` with `--bone` text. |
-| **Stepper** | Hairline-outlined group, minus / tabular value / plus. 28px controls on desktop, **44px in cook mode and on the pantry on touch.** |
-| **Field** | `--bone-raised` fill, 1px `--linen`, 2px radius. Focus: brass border plus a 3px `--brass-soft` ring. |
-| **Button** | Three levels only. Primary fills `--ink`. Accent fills `--brass`. Quiet is transparent with no border. No fourth level. |
-| **Sheet** | The one elevated surface. 12px top radius on mobile, 6px centred on desktop, warm-tinted shadow. |
-| **Toast** | `--ink` fill, pill, bottom centre. Two variants: neutral and clay. |
-
----
-
-## 4. Status, and the colour-only rule
-
-Pantry and ingredient status is carried by **a dot and a word**, always both:
-
-| State | Dot | Marker | Meaning |
+| Class | Face | Size | Use |
 | --- | --- | --- | --- |
-| have | `--sage` | none | at or above par |
-| low | `--amber` | `LOW` | at or below par |
-| out | `--clay` | `NEED` | zero |
-| untracked | hollow ring | none | not linked to a pantry item |
+| `.t-date` | Fraunces 450 | clamp 30 to 40px | the date on Tonight |
+| `.t-h1` | Fraunces 450 | clamp 30 to 40px | page titles, recipe titles |
+| `.t-h2` | Fraunces 450 | clamp 22 to 26px | the sheet title, empty state titles, the suggested dish |
+| `.t-name` | Fraunces 500 | 19px | a recipe name in a row |
+| `.t-lede` | Fraunces 400 | 17px | the line under a title, the subtitle |
+| `.t-body` | Inter | 16px | step bodies, notes |
+| `.t-small` | Inter | 13.5px | meta lines, captions, the status word |
+| `.t-caps` | Inter 600 | 11px, +0.08em, uppercase | section heads, field labels, eyebrows |
+| `.t-num` | Inter tnum | inherits | every quantity, count, timer |
 
-The text marker is a hard requirement, not a nicety. It is also, conveniently,
-the right look: small uppercase markers sit exactly in the `micro` register the
-rest of the system uses, so accessibility and aesthetics agree here rather than
-competing.
+Pantry item names and ingredient lines are Inter at 15 to 16px, weight 500.
+They are ledger entries, not titles. Recipe names are Fraunces because they are
+the thing you choose.
 
-Also required: visible focus rings on every interactive element (2px brass,
-2px offset), `prefers-reduced-motion` honoured, and a full keyboard path through
-cook mode (arrows to move between steps, space to start and pause a timer).
+Cook mode sets its own sizes (section 6).
 
----
+### 2.5 Space, line, form
 
-## 5. Motion
+Spacing scale `--s-1` to `--s-9`: 4, 8, 12, 16, 24, 32, 48, 72, 112.
+Gutter 20px on the phone, 40px from 900px. Content column 720px, reading column
+640px. Radius 4px on buttons, inputs and panels. Pill radius on chips and the
+list badge. Rules are 1px `--rule`, and a rule is the only separator.
 
-140 to 220ms, ease-out. View transitions are a 5px rise with a fade. The sheet
-rises 26px on a `cubic-bezier(.2,.8,.2,1)`. No bounce, no spring, no parallax.
-
-Under `prefers-reduced-motion: reduce`, all durations collapse to 0.01ms.
-
----
-
-## 6. Cook mode is a different design problem
-
-Everything above assumes a reader at a desk. Cook mode assumes a phone propped
-against a backsplash, read from three feet away, operated with floury hands.
-The aesthetic yields to legibility there, and that is not a compromise, it is the
-brief changing.
-
-- `body-cook` minimum, one step per screen, no columns
-- Step title at `display-2` in the serif, the one place the type gets loud
-- 44px minimum touch targets, generously spaced
-- The timer is the largest element on the screen when a step has one, mono,
-  tabular, `clamp(34px, 6vw, 50px)`
-- Full-bleed, no page chrome, progress as hairline segments across the top
-- Screen Wake Lock held for the duration
-
-The ingredient list for the current step sits below the instruction in two
-columns on wide screens and one on narrow, with brass quantities. It is the only
-place brass is used at scale rather than as a single mark.
+Motion: 140ms for state, 220ms for a view or a sheet, one ease
+(`cubic-bezier(.2,.8,.2,1)`). Honour `prefers-reduced-motion`.
 
 ---
 
-## 7. Reference implementation
+## 3. Chrome
 
-The working prototype already implements this structure one generation back, in
-a cooler and more neutral palette. Port its layout, spacing rhythm, and component
-construction, then reskin to the tokens above and swap the display face to
-Fraunces. The structural work is done and verified on mobile and desktop in both
-themes; what changes is temperature and the serif.
+**Wide (900px and up).** A 220px left rail: the wordmark with its moss dot, four
+links (Tonight, Recipes, Pantry, List) with a 17px icon and a word, the sync
+marker at the foot. The active link is ink with a moss icon. Content sits in a
+720px column with 40px gutters.
+
+**Phone.** A fixed bottom tab bar, four tabs, 21px icon over a 10.5px word. The
+list tab carries a moss badge with the open count. A one line status strip
+above the content appears only when something is not saved.
+
+Pages carry their own titles. There is no top bar.
 
 ---
 
-## 8. Screens
+## 4. Tonight
 
-Sections 1 to 7 describe the parts. This section fixes how the parts sit on each screen.
-The structure is the prototype's (section 7), ported one to one and reskinned. Where the
-prototype used an element this system bans (a 3px radius, a dashed box, a shadowed bar), the
-replacement is named here. The reference device is a phone held in one hand; the desktop is
-the same content with more bone around it.
+The first tab and the reason the app exists. Top to bottom:
 
-### 8.1 Chrome
+1. **Eyebrow and date.** `TONIGHT` in caps, then the weekday and date in
+   `.t-date`. Not a greeting.
+2. **The panel**, on `--paper-sunk`. If a cook is in progress it is the
+   **resume panel** on `--moss-soft`: recipe, step n of m, the soonest timer,
+   Resume, and Abandon behind a confirm. Otherwise it is the **tonight panel**:
+   the planned dish, or the best suggestion if none is planned, with its meta
+   line, a sufficiency line and Start cooking.
+3. **Ready to cook**, or **Closest to ready** when nothing is fully ready. Recipe
+   rows ranked by readiness then by how short they are. A link to all recipes.
+4. **Running low.** The low and out pantry rows, each with a cart button.
 
-- **Top bar**, sticky, 56px, bone at 86% over a 14px blur so content slides under it, hairline
-  below. Left: the wordmark in Fraunces at 20px with a 7px brass dot after it, raised 3px.
-  Right, desktop only: four nav links, each a 16px line icon and a 13.5px 500 label, 7px by
-  12px padding, 2px radius. Active: brass text on `--brass-soft`. The List link carries a
-  mono count badge (brass fill, bone text) when the list is not empty. After the nav, the
-  sync marker: a 6px dot and 11px text ("Saved", "Offline", "3 waiting"), never colour alone.
-- **Phone tab bar**, under 760px: fixed to the bottom, 56px plus the safe area, bone at 94%
-  over a 16px blur, hairline above. Four tabs, each a 19px icon over a 10px label, active in
-  brass. The badge sits at the top right of the List icon.
-- **Page frame**: `max-width 1180px` on desktop with 22px gutters, 16px on the phone.
-  Content column for reading pages (recipe detail, cook mode) is 680px.
-- **View transition**: 5px rise and fade, 220ms.
+The sufficiency line is the whole product in one sentence and is computed by
+`readiness()` in core, never in the UI:
 
-### 8.2 Page head
+- all here: `Everything on hand`
+- short: `Short 3, chicken, sour cream and more`
+- unknown: `Can't tell, paprika needs a look`
 
-Every list page opens with the **page head**: a `display-1` title in Fraunces ("The library",
-"The pantry", "The list") and a serif `lede` in `--ink-2` under it, 9px apart, max 52ch. An
-action button may sit at the right on the same baseline ("Add 22 low items to list").
-26px below it comes the **toolbar**: the chip row (each chip with a mono count in `--ink-3`
-at 10.5px after its label; the selected chip fills `--ink`; the "Running low" chip selects
-to brass) and a search field with a 15px search icon inside it at the left. Then the content.
+Planning a dish for tonight is a local choice (`gb.tonight`), not a server
+write. It is a note to self, not a ledger entry.
 
-### 8.3 Recipe rows
+---
 
-Hairline list with a top rule. Each row: title in Fraunces 20px, subtitle in 13px `--ink-2`
-at 62ch, then a tag line of the category in `micro` and the time in `meta`. At the right,
-stacked: a Pill ("Ready to cook" in sage, "Missing 3" in amber, "Missing 6" in clay) and
-"Serves 10" in mono `--ink-3`. Hover washes `--bone-sunk` and the 2px brass bar rises at
-the left edge.
+## 5. Rows and the status marker
 
-### 8.4 Recipe detail
+A row is the unit of every list. It is a grid on a hairline, never a card.
 
-- A back link ("The library", 12.5px, chevron) 22px above the head.
-- Head, max 74ch: category eyebrow, `display-1` title, serif lede, then the **provenance
-  block**: a 2px brass left border, 15px of padding, italic Fraunces 14.5px in `--ink-2`.
-- **Meta row**: hairline above and below, 17px padding, cells of eyebrow over value: Serves
-  (with the stepper), Hands on, Total, Pantry (a Pill: "All here", "Missing 3").
-- **Two columns** above 860px: ingredients at 340px and the method filling the rest, 54px
-  apart. Each column opens with a section head: eyebrow at the left, a mono note at the
-  right ("scaled 1.5x", "10 steps"), 1px `--ink` rule beneath. Ingredients: dot, mono amount
-  at 62px, name, with "need" or "low" as a tiny uppercase marker pill after the name and the
-  note on a second 12px line. Groups are eyebrows with 18px above. Steps: an ordered list
-  numbered "01" in brass mono at 38px, title 14.5px 620, body 14px 1.62 `--ink-2` at 66ch,
-  timer as a mono pill on `--bone-sunk` with a clock icon. Notes in a `--bone-sunk` block,
-  2px radius, 22px padding.
-- **Action bar**: sticky at the bottom of the viewport, bone, hairline above, no shadow.
-  "Cook this" primary with a flame icon, "Add 3 missing to list", "Add every ingredient",
-  and at the far right a quiet "Cooked it already".
+**Recipe row.** Name in `.t-name`, meta line under it in `.t-small` `--ink-2`
+(`Dinner · 3 hr 45 min · Serves 10`), the readiness marker right aligned. The
+whole row is a link.
 
-### 8.5 Cook mode
+**Pantry row.** Name, status marker, tabular quantity, stepper. On the phone the
+status drops under the name and only shows when the item is low or out.
 
-A fixed full-viewport layer over bone that rises 14px in on open. Three bands:
+**List row.** A 20px custom checkbox, name with an optional note, tabular
+quantity, remove. A pantry linked line shows a three second **restock choice**
+after it is checked: Add 1 package to pantry.
 
-1. **Top**: 14px by 22px padding, hairline below. Recipe title in Fraunces 17px, ellipsised;
-   "Serves 10" in mono `--ink-3`; a 32px close icon button at the right.
-2. **Progress**: one 2.5px segment per step, 3px apart, in `--bone-sunk`; completed steps in
-   brass, the current one in `--ink`.
-3. **Body**, scrolling, 38px top padding, 680px column: eyebrow "STEP 3 OF 10"; the step title
-   in Fraunces at `clamp(27px, 4.4vw, 40px)`; the body at `clamp(16px, 1.9vw, 18.5px)`,
-   1.68, 60ch. When the step has a timer, the **timer block** follows 34px below: a
-   `--bone-sunk` block with 2px radius and 24px padding, eyebrow "TIMER" over the clock in
-   mono at `clamp(34px, 6vw, 50px)` with tabular figures, and at the right Start (accent) or
-   Pause (outlined) plus a quiet Reset icon button; when the timer rings the clock turns brass
-   and blinks, and the one button is Reset in accent. Then **"FOR THIS STEP"**: a hairline
-   above, the step's ingredients in two columns (one under 620px), mono amounts in brass at
-   58px, 14.5px names.
-4. **Foot**: hairline above, `--bone-sunk` fill, safe-area padding. "Back" outlined with a
-   left chevron, the mono counter "3 / 10", then at the right "Next step" primary or, on the
-   last step, "Done, update pantry" in accent with a check.
+**Ingredient row.** A 64px amount column, name and note, status marker.
 
-Arrow keys move, space starts and pauses, Escape leaves. The wake lock holds throughout.
+**The status marker** is a 6px dot and a word, always both, never one.
 
-### 8.6 Withdrawal sheet
+| Status | Dot | Word |
+| --- | --- | --- |
+| have, all here | `--fine` | `In stock`, `All here` |
+| low, short | `--low` | `Low`, `Short 3` |
+| out | `--out` | `Out` |
+| unknown | `--ink-3` | `Can't tell` |
 
-The sheet (section 3) with a head ("Withdraw from the pantry", and the lede "Cooked Chicken
-Paprikash for 10. Adjust anything that is off, then confirm. Nothing changes until you do."),
-a scrolling body of rows, and a `--bone-sunk` foot with "Skip" quiet at the left and
-"Withdraw and log" accent with a check at the right. Each row: a 17px square checkbox, the
-name in 14px 520 with a 11.5px line beneath ("Have 1360 g. Recipe uses 3175 g", or in amber
-"Capped at what was there", "None in stock, enter what you used", "Units do not match, enter
-it yourself"), and a 76px mono input with the unit after it. Level items follow as a group
-with the four level buttons; untracked items as a last group with "Track this".
+A `Pill` is a filled version for history rows and reasons. It too carries its
+word.
 
-### 8.7 Pantry
+---
 
-- Page head with the lede "What is actually in the house. Cooking draws it down." and, when
-  anything is low, the accent action "Add 22 low items to list".
-- Toolbar: "Everything 77", "Running low 22" (brass when selected), one chip per category
-  with its count, the search, and a "By location" toggle chip.
-- An **add row** under the toolbar: name field, quantity, unit select, par, category select,
-  and a primary "Add" button, one line on desktop and wrapping on the phone. The forgiving
-  path (typical package, level items) lives in the add sheet opened from the name field's
-  "More options".
-- The table opens with a 1px `--ink` rule. Group heads are eyebrows with a mono count.
-  Rows, 11px vertical padding: dot, name at 14px 520, a 54px by 3px **fill bar** in
-  `--bone-sunk` filled in sage, amber or clay to the ratio of quantity to twice par, the
-  Pill "Low" or "Out" when applicable, then the stepper with an editable mono quantity input
-  and the unit in mono `--ink-3`, and finally two icon actions (add to list, remove) that
-  appear on hover and are always visible on touch.
+## 6. Cook mode
 
-### 8.8 Shopping list
+A different design problem: one hand, bad light, a metre away. It takes the
+whole screen over the chrome.
 
-Page head with the lede "5 items to buy." Toolbar: "Copy as text" and "Clear 3 bought".
-Rows grouped by reason ("Running low", "For Chicken Paprikash", "Added by hand") under
-eyebrow group heads: checkbox, name with the reason beneath when bought, stepper with the
-quantity and unit, and a quiet remove icon. Bought rows drop to 42% and strike through under
-an "In the cart" group.
+- A 36px top strip: recipe name, servings, close.
+- A segmented moss progress line, one segment per step.
+- `STEP 3 OF 10` in caps, the step title in Fraunces at clamp 28 to 38px, the
+  body in Inter at clamp 19 to 23px with 1.5 line height.
+- A timer block when the step has one: the clock in tabular figures at clamp 40
+  to 56px, Start, Pause, Reset. Timers store a target timestamp.
+- **For this step**: the ingredients used in this step, on hairlines.
+- A foot with Back, `3 / 10`, and Next step as the only large primary button.
 
-### 8.9 Empty states
+Cook mode holds a Screen Wake Lock. The last step's Next becomes **Finish**,
+which opens the withdrawal sheet.
 
-Not a dashed box. A hairline above and below, 62px of vertical padding, the title in
-`display-3`, one sentence in 14px `--ink-2` at 42ch, and one primary button with an icon.
+---
 
-### 8.10 Icons
+## 7. Sheets, menus, forms
 
-The prototype's set, redrawn at stroke 1.5 on a 24 grid: book, jar, spark, cart, search,
-chevron, clock, check, plus, x, trash, fire, play, pause, reset, copy, edit. 16px in the nav
-and buttons, 19px in the phone tab bar, 15px inside fields, never larger than 20px.
+One sheet component. On the phone it rises from the bottom with the only shadow
+in the system. From 720px it is a 600px panel centred on a scrim. Title in
+`.t-h2`, a lede, the form, a foot with Cancel on the left and the one primary
+action on the right.
 
-### 8.11 What "beautiful" means here
+The recipe's overflow menu is a sheet of plain rows with an icon and a word, a
+hint line where the action has a consequence, and the destructive row in
+`--out` at the bottom.
 
-Desaturate it and it is Norm Architects. Add the colour back and the bone, the brass, and the
-Fraunces titles are the only warmth. If a screen looks busy, remove a border; if it still
-looks busy, remove a word; if it still looks busy, add space.
+Fields: a caps label above a 42px input on `--paper-raised` with a
+`--rule-strong` border. Focus is an ink border, no glow. 16px text on touch
+screens so the phone does not zoom.
+
+The **withdrawal sheet** is the one place the app asks for confirmation. Every
+line is checked by default when in stock, unchecked when out, with the amount
+editable, capped at stock, and level tracked items left alone.
+
+---
+
+## 8. Buttons, chips, controls
+
+| Variant | Look | Use |
+| --- | --- | --- |
+| primary | moss fill, paper text | the one thing to do on this screen |
+| quiet | paper raised, rule border | secondary actions |
+| bare | no border, underlined on hover | tertiary, inline, in a row |
+
+Sizes sm 32px, md 40px, lg 48px. `block` fills the width. The `IconButton` is a
+36px square quiet button. Touch targets are 44px on coarse pointers even when
+the visual is smaller.
+
+Chips are pills: rule border, ink fill when selected, an optional count in
+`--ink-3`. The stepper is two 32px quiet buttons joined, with the quantity
+between them in `.t-num`.
+
+---
+
+## 9. Copy
+
+Short, declarative, in the owner's voice. The app says what it knows:
+`77 items, 22 running low.` It never cheers and never apologises. Sentence case
+everywhere except `.t-caps`. Commas, colons and periods, never a dash. Numbers
+are figures. Units follow core: grams for anything baked, whole counts for
+anything countable.
+
+Empty states are a `.t-h2` sentence, one line of help, and at most one button.
+
+---
+
+## 10. Checklist for a new screen
+
+- [ ] Which of the three situations in section 1 does it serve?
+- [ ] One moss element, and it is the primary action.
+- [ ] Every status has a dot and a word.
+- [ ] Every number is `.t-num`.
+- [ ] No colour outside `tokens.css`. Check it in dark.
+- [ ] Rows on rules, no cards.
+- [ ] Phone at 375px and wide at 1200px both checked.
+- [ ] Copy has no dashes.

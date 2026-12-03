@@ -1,24 +1,29 @@
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--paper); }
 
 body {
   margin: 0;
-  background: var(--bone);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.60;
+  font-size: 16px;
+  line-height: 1.55;
+  font-feature-settings: "cv11" 1, "ss03" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
 :focus-visible {
-  outline: 2px solid var(--brass);
+  outline: 2px solid var(--moss);
   outline-offset: 2px;
+  border-radius: 2px;
 }
 
-::selection { background: var(--brass-soft); }
+::selection { background: var(--moss-soft); }
 
 .sr-only {
   position: absolute;
@@ -32,5 +37,6 @@ body {
   border: 0;
 }
 
-a { color: var(--brass); }
+a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }

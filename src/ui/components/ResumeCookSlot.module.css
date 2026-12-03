@@ -1,29 +1,18 @@
 .slot {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  margin-top: var(--s-6);
-  padding: 14px 0;
-  border-top: 1px solid var(--linen);
-  border-bottom: 1px solid var(--linen);
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--moss-soft);
+  color: var(--moss-ink);
 }
+.icon { color: var(--moss); }
+.text { font-size: 14.5px; font-weight: 500; }
+.actions { display: flex; gap: 6px; }
 
-.icon {
-  flex: none;
-  color: var(--brass);
-}
-
-.text {
-  flex: 1 1 14rem;
-  min-width: 0;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-  flex: none;
+@media (max-width: 480px) {
+  .slot { grid-template-columns: auto minmax(0, 1fr); }
+  .actions { grid-column: 2; }
 }

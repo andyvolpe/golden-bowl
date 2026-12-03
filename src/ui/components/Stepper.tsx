@@ -32,7 +32,7 @@ export function Stepper({ value, onLess, onMore, disableLess, disableMore, class
       <button type="button" className={styles.button} aria-label={itemName ? `Less ${itemName}` : 'Less'} onClick={onLess} disabled={disableLess}>
         <Minus />
       </button>
-      {value !== undefined ? <span className={cx('t-quantity', styles.value)}>{value}</span> : null}
+      {value !== undefined ? <span className={cx('t-num', styles.value)}>{value}</span> : null}
       <button type="button" className={styles.button} aria-label={itemName ? `More ${itemName}` : 'More'} onClick={onMore} disabled={disableMore}>
         <Plus />
       </button>

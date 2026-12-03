@@ -4,11 +4,11 @@ import styles from './EmptyState.module.css'
 
 type Props = { title: string; children?: ReactNode; action?: ReactNode; className?: string }
 
-/** Hairline above and below, a serif title, one sentence, one button. Section 8.9. */
+/** A serif title, one sentence, one button. Framed by hairlines, never a dashed box. */
 export function EmptyState({ title, children, action, className }: Props) {
   return (
     <div className={cx(styles.empty, className)}>
-      <div className={cx('t-display-3', styles.title)}>{title}</div>
+      <div className={cx('t-h2', styles.title)}>{title}</div>
       {children ? <p className={styles.text}>{children}</p> : null}
       {action ? <div className={styles.action}>{action}</div> : null}
     </div>

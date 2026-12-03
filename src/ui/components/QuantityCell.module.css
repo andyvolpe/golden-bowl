@@ -1,9 +1,10 @@
 .cell {
-  display: block;
-  min-width: 7ch;
   text-align: right;
   white-space: nowrap;
+  font-size: 15px;
+  color: var(--ink);
 }
+.unit { color: var(--ink-3); font-size: 13px; margin-left: 3px; }
 .ink { color: var(--ink); }
-.brass { color: var(--brass); }
+.moss { color: var(--moss-ink); }
 .muted { color: var(--ink-3); }

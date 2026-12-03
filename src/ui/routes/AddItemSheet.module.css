@@ -31,7 +31,7 @@
   background: transparent;
   color: var(--ink-3);
   text-decoration: underline;
-  text-decoration-color: var(--linen-strong);
+  text-decoration-color: var(--rule-strong);
   text-underline-offset: 3px;
   cursor: pointer;
 }

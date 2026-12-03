@@ -1,5 +1,5 @@
 import '@fontsource-variable/fraunces/full.css'
-import '@fontsource-variable/inter-tight'
+import '@fontsource-variable/inter'
 import './ui/tokens.css'
 import './ui/global.css'
 import { StrictMode } from 'react'

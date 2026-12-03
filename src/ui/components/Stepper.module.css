@@ -1,50 +1,35 @@
 .stepper {
   display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--linen-strong);
+  align-items: center;
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--paper-raised);
+  overflow: hidden;
 }
 
 .button {
-  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink);
-  cursor: pointer;
-  border-radius: var(--radius);
+  transition: background var(--dur-fast) var(--ease);
 }
-
-@media (hover: hover) {
-  .button:hover:not(:disabled) {
-    background: var(--bone-sunk);
-  }
-}
-
-.button:disabled {
-  color: var(--ink-3);
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.button:hover:not(:disabled) { background: var(--paper-sunk); }
+.button:disabled { color: var(--ink-3); cursor: default; }
 
 .value {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 6ch;
-  padding: 0 var(--s-2);
+  min-width: 56px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: 14px;
   color: var(--ink);
 }
 
 @media (pointer: coarse) {
-  .button {
-    width: 44px;
-    height: 44px;
-  }
+  .button { width: 44px; height: 44px; }
 }

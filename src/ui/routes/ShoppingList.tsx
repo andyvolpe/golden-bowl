@@ -1,46 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { FormEvent } from 'react'
-import { UNIT_FAMILIES, fmtQty, isCount, normalizeUnit } from '@core/index'
+import { fmtQty } from '@core/index'
 import type { ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
-import { Button, EmptyState, Field, Icon, IconButton, PageHead, QuantityCell, Row, RowControl, SectionHead, Toolbar, useToast } from '../components'
+import { Button, EmptyState, Icon, IconButton, PageHead, QuantityCell, Row, RowControl, SectionHead, Toolbar, useToast } from '../components'
 import { announceShoppingChange, usePantry, useResource } from '../data'
+import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
+import { parseLine } from '../lib/parseLine'
+import page from './page.module.css'
 import styles from './ShoppingList.module.css'
 
-const KNOWN_UNITS = new Set([...UNIT_FAMILIES.mass, ...UNIT_FAMILIES.volume, ...UNIT_FAMILIES.count])
 const CHOICE_MS = 3000
-
-const COUNT_ALIASES = ['ct', 'each', 'pcs', 'pc', 'piece', 'pieces']
-
-/** The known unit a word names, '' for count aliases, or null when it is not a unit. */
-function toUnit(word: string): string | null {
-  const w = word.toLowerCase()
-  if (COUNT_ALIASES.includes(w)) return normalizeUnit(w)
-  const candidates = [w]
-  if (w.endsWith('s')) candidates.push(w.slice(0, -1))
-  if (w.endsWith('es')) candidates.push(w.slice(0, -2))
-  return candidates.find((c) => c !== '' && KNOWN_UNITS.has(c)) ?? null
-}
-
-/** "3 lemons" is qty 3, name lemons. "2 cans tomatoes" is qty 2, unit can, name tomatoes. */
-export function parseLine(text: string): { name: string; qty: number | null; unit: string; error?: string } {
-  const t = text.trim()
-  const m = /^(\d+(?:\.\d+)?)\s+(.+)$/.exec(t)
-  if (!m) return { name: t, qty: null, unit: '' }
-  const qty = Number(m[1])
-  const rest = (m[2] ?? '').trim()
-  const [first = '', ...others] = rest.split(/\s+/)
-  const tail = others.join(' ')
-  const unit = tail ? toUnit(first) : null
-  const parsed = unit === null ? { name: rest, qty, unit: '' } : { name: tail, qty, unit }
-  // Countable things are whole: 3 lemons, never 2.5.
-  if (isCount(parsed.unit) && !Number.isInteger(qty)) {
-    return { ...parsed, error: `Whole numbers for ${parsed.unit || parsed.name}` }
-  }
-  return parsed
-}
 
 type Group = { key: string; title: string; lines: ShoppingLine[] }
 
@@ -211,39 +183,43 @@ export function ShoppingList() {
 
   return (
     <>
-      <PageHead title="The list" lede={lede} />
-
-      <Toolbar>
-        <Button variant="quiet" onClick={() => void copyText()} disabled={open.length === 0}>
-          <Icon name="copy" size={16} />
-          Copy as text
-        </Button>
-        <Button variant="quiet" onClick={() => void clearBought()} disabled={bought.length === 0}>
-          <Icon name="trash" size={16} />
-          {bought.length > 0 ? `Clear ${bought.length} bought` : 'Clear bought'}
-        </Button>
-      </Toolbar>
+      <PageHead title="List" lede={lede} />
 
       <form className={styles.add} onSubmit={add}>
-        <Field
+        <input
+          className={styles.addInput}
           aria-label="Add a line"
-          placeholder="Add a line, like 3 lemons"
+          placeholder="Add, like 3 lemons"
           autoComplete="off"
           enterKeyHint="done"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
+        <Button type="submit" variant="quiet" disabled={!text.trim()}>
+          Add
+        </Button>
       </form>
 
+      <Toolbar>
+        <div className={page.actions}>
+          <Button variant="bare" size="sm" onClick={() => void copyText()} disabled={open.length === 0}>
+            Copy as text
+          </Button>
+          <Button variant="bare" size="sm" onClick={() => void clearBought()} disabled={bought.length === 0}>
+            {bought.length > 0 ? `Clear ${bought.length} bought` : 'Clear bought'}
+          </Button>
+        </div>
+      </Toolbar>
+
       {resource.error ? (
-        <p role="alert" className={`t-small ${styles.error}`}>
+        <p role="alert" className={cx('t-small', page.error)}>
           {errorMessage(resource.error)}
         </p>
       ) : null}
 
       {!resource.loading && !resource.error && lines.length === 0 ? (
         <EmptyState
-          title="Nothing to buy"
+          title="Nothing to buy."
           action={
             <Button onClick={() => navigate('/pantry')}>
               <Icon name="jar" size={16} />
@@ -290,7 +266,7 @@ function LineRow({
   onRemove: () => void
 }) {
   return (
-    <Row className={`${styles.line} ${done ? styles.bought : ''}`}>
+    <Row className={cx(styles.line, done && styles.bought)}>
       <RowControl>
         <button
           type="button"
@@ -298,7 +274,7 @@ function LineRow({
           aria-checked={checked}
           aria-label={`Bought: ${line.name}`}
           disabled={done}
-          className={`${styles.check} ${checked ? styles.checked : ''}`}
+          className={cx(styles.check, checked && styles.checked)}
           onClick={onToggle}
         >
           <span className={styles.box} aria-hidden="true">
@@ -307,7 +283,7 @@ function LineRow({
         </button>
       </RowControl>
       <div className={styles.text}>
-        <span className={`${styles.name} ${checked ? styles.struck : ''}`}>{line.name}</span>
+        <span className={cx(styles.name, checked && styles.struck)}>{line.name}</span>
         {line.note ? <span className={styles.note}>{line.note}</span> : null}
       </div>
       {line.qty !== null ? (

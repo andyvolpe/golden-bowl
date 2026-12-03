@@ -19,6 +19,7 @@ import {
   Row,
   SectionHead,
   Sheet,
+  StatusMarker,
   Stepper,
   useToast,
 } from '../components'
@@ -109,22 +110,20 @@ export function PantryDetail() {
       <div className={styles.meta}>
         <div className={styles.cell}>
           <MicroLabel>On hand</MicroLabel>
-          <span className={`t-quantity ${styles.value}`}>{quantityText(item)}</span>
+          <span className={`t-num ${styles.value}`}>{quantityText(item)}</span>
         </div>
         <div className={styles.cell}>
           <MicroLabel>Par</MicroLabel>
-          <span className={`t-quantity ${styles.value}`}>{!isLevel && item.par > 0 ? fmtQty(item.par, item.unit) : 'Not set'}</span>
+          <span className={`t-num ${styles.value}`}>{!isLevel && item.par > 0 ? fmtQty(item.par, item.unit) : 'Not set'}</span>
         </div>
         <div className={styles.cell}>
           <MicroLabel>Package</MicroLabel>
-          <span className={`t-quantity ${styles.value}`}>{pkg}</span>
+          <span className={`t-num ${styles.value}`}>{pkg}</span>
         </div>
         <div className={styles.cell}>
           <MicroLabel>Status</MicroLabel>
           <span className={styles.value}>
-            <Pill tone={st === 'out' ? 'clay' : st === 'low' ? 'amber' : 'sage'}>
-              {st === 'out' ? 'Need' : st === 'low' ? 'Low' : 'In stock'}
-            </Pill>
+            <StatusMarker status={st} />
           </span>
         </div>
       </div>
@@ -222,7 +221,7 @@ function QuantityAdjust({
       </div>
       {restocks.length > 0 ? (
         <div>
-          <MicroLabel className={page.meta}>Restock</MicroLabel>
+          <MicroLabel className={page.muted}>Restock</MicroLabel>
           <div className={styles.restock} role="group" aria-label="Restock">
             {restocks.map((r) => (
               <Chip
@@ -238,7 +237,7 @@ function QuantityAdjust({
         </div>
       ) : null}
       <div>
-        <MicroLabel className={page.meta}>How much is left</MicroLabel>
+        <MicroLabel className={page.muted}>How much is left</MicroLabel>
         <div style={{ marginTop: 'var(--s-3)' }}>
           <FractionPicker
             unit={item.unit}
@@ -280,10 +279,10 @@ function QuantityAdjust({
 }
 
 const REASON_TONE = {
-  restocked: 'sage',
+  restocked: 'fine',
   used: 'neutral',
   cooked: 'neutral',
-  correction: 'brass',
+  correction: 'moss',
   initial: 'neutral',
 } as const
 
@@ -340,20 +339,20 @@ function HistoryRow({
 
   return (
     <Row className={styles.history}>
-      <span className={`t-quantity ${styles.when}`}>{relativeTime(row.at, now)}</span>
+      <span className={`t-num ${styles.when}`}>{relativeTime(row.at, now)}</span>
       <span className={styles.reason}>
         <Pill tone={REASON_TONE[row.reason]}>{row.reason}</Pill>
       </span>
       <div className={styles.noteCell}>
-        {source ? <span className={`t-micro ${page.meta}`}>{source}</span> : null}
+        {source ? <span className={`t-caps ${page.muted}`}>{source}</span> : null}
         {row.note ? <span className={`t-small ${styles.note}`}>{row.note}</span> : null}
       </div>
-      <QuantityCell tone={positive && !isLevel ? 'brass' : 'ink'} className={styles.delta}>
+      <QuantityCell tone={positive && !isLevel ? 'moss' : 'ink'} className={styles.delta}>
         {amount}
       </QuantityCell>
       <span className={styles.undo}>
         {row.delta === 0 ? null : undone ? (
-          <span className={`t-micro ${page.meta}`}>Undone</span>
+          <span className={`t-caps ${page.muted}`}>Undone</span>
         ) : (
           <Button variant="quiet" onClick={() => void undo()} disabled={busy}>
             Undo

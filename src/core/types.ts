@@ -380,5 +380,7 @@ export const Gap = z.object({
   shortfall: z.number().nullable(),
   unit: z.string().nullable(),
   manual: z.boolean(),
+  /** An optional ingredient never makes a recipe short. */
+  optional: z.boolean().default(false),
 })
 export type Gap = z.infer<typeof Gap>

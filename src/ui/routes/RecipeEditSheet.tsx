@@ -209,7 +209,7 @@ function EditSheet({ recipe: existing, onClose, onSaved }: Omit<Props, 'open'>) 
           <MicroLabel as="h3" id="edit-ingredients-l" className={styles.editorHead}>
             Ingredients
           </MicroLabel>
-          <div id="edit-ingredients-h" className={`t-small ${page.meta}`}>
+          <div id="edit-ingredients-h" className={`t-small ${page.muted}`}>
             Amount, unit, name. Add (optional) to mark one.
           </div>
           <ul className={styles.rows}>
@@ -244,9 +244,8 @@ function EditSheet({ recipe: existing, onClose, onSaved }: Omit<Props, 'open'>) 
               Ingredient
             </Button>
             <Button
-              variant="quiet"
+              variant="bare"
               size="sm"
-              bare
               onClick={() => setIngRows((rows) => [...rows, { key: nextKey(), group: true, text: '' }])}
             >
               <Icon name="plus" size={14} />
@@ -262,7 +261,7 @@ function EditSheet({ recipe: existing, onClose, onSaved }: Omit<Props, 'open'>) 
           <ol className={styles.rows}>
             {stepRows.map((r, i) => (
               <li key={r.key} className={styles.stepRow}>
-                <span className={`t-quantity ${styles.num}`} aria-hidden="true">
+                <span className={`t-num ${styles.num}`} aria-hidden="true">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <div className={styles.stepFields}>

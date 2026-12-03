@@ -68,8 +68,8 @@ export function Cook() {
     return (
       <Layer>
         <div className={styles.message}>
-          <h1 className={`t-display-2 ${page.title}`}>Not found</h1>
-          <p className={`t-body ${page.lede}`}>{errorMessage(recipe.error)}</p>
+          <h1 className={`t-h1`}>Not found</h1>
+          <p className={`t-body ${page.muted}`}>{errorMessage(recipe.error)}</p>
           <Link to="/recipes" className={`t-small ${styles.back}`}>
             Back to recipes
           </Link>
@@ -312,7 +312,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
           {durationMs !== null && remaining !== null ? (
             <section className={styles.timer} aria-label="Timer">
               <div className={styles.timerText}>
-                <div className={`t-micro ${styles.timerLabel}`}>
+                <div className={`t-caps ${styles.timerLabel}`}>
                   Timer <span className={styles.timerState}>{timerWord}</span>
                 </div>
                 <div
@@ -325,7 +325,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
               </div>
               <div className={styles.timerButtons}>
                 {finished ? (
-                  <Button variant="accent" onClick={resetTimer}>
+                  <Button variant="primary" onClick={resetTimer}>
                     <Icon name="reset" />
                     Reset
                   </Button>
@@ -337,7 +337,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
                         Pause
                       </Button>
                     ) : (
-                      <Button variant="accent" onClick={startTimer}>
+                      <Button variant="primary" onClick={startTimer}>
                         <Icon name="play" />
                         {paused ? 'Resume' : 'Start'}
                       </Button>
@@ -362,7 +362,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
                     <span className={styles.qty}>{fmtAmt(amountOf(ing.position), ing.unit)}</span>
                     <span className={styles.ingName}>
                       {ing.name}
-                      {ing.optional ? <span className={`t-micro ${styles.optional}`}>optional</span> : null}
+                      {ing.optional ? <span className={`t-caps ${styles.optional}`}>optional</span> : null}
                     </span>
                   </li>
                 ))}
@@ -371,7 +371,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
           ) : null}
 
           <div className={styles.abandon}>
-            <Button variant="quiet" bare size="sm" onClick={() => setAbandoning(true)}>
+            <Button variant="bare" size="sm" onClick={() => setAbandoning(true)}>
               Abandon this cook
             </Button>
           </div>
@@ -388,12 +388,12 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
         </span>
         <Spacer />
         {idx >= last ? (
-          <Button variant="accent" onClick={next}>
+          <Button size="lg" onClick={next}>
             <Icon name="check" />
             Done, update pantry
           </Button>
         ) : (
-          <Button variant="primary" onClick={next}>
+          <Button size="lg" onClick={next}>
             Next step
           </Button>
         )}
