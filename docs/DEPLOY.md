@@ -14,7 +14,7 @@ https://goldenbowlapp.netlify.app, first deployed 3 December 2026.
    holds the production values for your machine only.
 2. **Passphrase.** Choose the passphrase you will type on the phone and put it on the
    `APP_PASSPHRASE` line of `.env`. `SESSION_SECRET` and `MCP_TOKEN` are already filled with
-   random values; the MCP token is what you paste into the Claude connector later (BOWL-12).
+   random values; the MCP token is what the Claude connector sends (step 7).
 3. **Schema and seed.** From the repo root:
 
    ```bash
@@ -31,6 +31,13 @@ https://goldenbowlapp.netlify.app, first deployed 3 December 2026.
    `NEON_*` lines). Mark them secret. Trigger a redeploy so the functions pick them up.
 6. **Main only.** Project configuration, Build and deploy, Branches and deploy contexts:
    production branch `main`, deploy previews none, branch deploys none.
+7. **Connector.** In Claude (web or desktop; the phone then has it too): Settings, Connectors,
+   Add custom connector. Name Golden Bowl, URL `https://goldenbowlapp.netlify.app/mcp`,
+   Authentication "No sign in", one request header named `x-api-key` whose value is the
+   `MCP_TOKEN` from `.env`, nothing else. The dialog will not take "Bearer" as a header name
+   and reserves `Authorization` for OAuth, which is why the server accepts both forms. Claude
+   Code instead takes `claude mcp add --transport http golden-bowl <url> --header
+   "Authorization: Bearer <token>"`. Done on 3 December 2026 (BOWL-12).
 
 ## Every change
 
