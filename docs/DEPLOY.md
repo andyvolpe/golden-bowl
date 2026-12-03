@@ -22,9 +22,8 @@ created directly rather than through Netlify.
 
    This applies the migrations in `src/server/db/migrations` and loads `fixtures/`. It is
    safe to run again; recipes upsert by id and pantry items carry a `seed:` client id.
-4. **Site.** In Netlify, Add new project, Import from an existing project, GitHub, pick
-   `andyvolpe/golden-bowl`. The build command, publish directory and functions folder come
-   from `netlify.toml`. Deploy.
+4. **Site.** In Netlify, Add new project, Import from an existing project, GitHub, and
+   choose this repository. Build settings are read from `netlify.toml`. Deploy.
 5. **Environment.** In the site's Environment variables, add `APP_PASSPHRASE`,
    `SESSION_SECRET`, `MCP_TOKEN` and `DATABASE_URL` from `.env` (or run `npx netlify login`,
    `npx netlify link`, then `npx netlify env:import .env`, which also carries the harmless
