@@ -21,6 +21,9 @@ Every tool returns a text block holding the JSON result (and the same object und
 | `recipe_save` | `recipe` (RecipeInput) | `{ id, url, warnings }`; `url` is `${PUBLIC_URL or URL}/recipes/${id}`, relative if neither is set. Origin defaults to `claude` when omitted (an explicit `manual` or `imported` is kept) |
 | `shopping_list_add` | `items[]` of `{ name, qty?, unit?, note?, pantryItemId? }` | The resulting lines |
 | `shopping_list_clear` | `ids?` | `{ cleared }`; with no ids, clears lines marked bought |
+| `dinner_list` | `from?`, `to?` (YYYY-MM-DD, inclusive; default the seven days behind and ahead of today by the UTC clock) | `Dinner[]` in date order: `date, recipeId, title, servings, note, updatedAt` |
+| `dinner_set` | `date`, `recipeId?`, `servings?`, `note?` (a recipe or a note is required) | The `Dinner`; replaces the date. An unknown recipe id is an `isError` result |
+| `dinner_clear` | `date` | `{ cleared }` |
 
 Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add` always mints; `pantry_adjust` accepts `clientId`). This is deliberate: the REST transport never mints ids, but a chat tool call is never queued or replayed. Quantities for quantity-tracked items in a count-family unit must be whole, so a fractional `delta` or `qty` comes back as an `isError` result. Typed service errors (not found, bad request, conflict) come back as `isError` results carrying the message. Any negative adjustment that lands an item at or below par adds its shopping line, whatever the reason.
 
@@ -32,7 +35,7 @@ Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add`
 ## Prompts
 
 - `cook_tonight({ mood? })`: one dish, tonight. Tells Claude to call `pantry_list`, `recipe_list` and `recipe_gaps`, never compute quantities, be honest about what to buy, and on a yes call `recipe_save` then `shopping_list_add`.
-- `plan_week({ nights? })`: dinners for the week with one combined shopping list, same rules, plus `cook_log_list` to avoid repeats.
+- `plan_week({ nights? })`: dinners for the week with one combined shopping list, same rules, plus `dinner_list` for what is already set and `cook_log_list` to avoid repeats. On a yes, `dinner_set` once per date with the owner's own calendar dates, then `shopping_list_add` once.
 
 ## Transport
 

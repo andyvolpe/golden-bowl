@@ -6,6 +6,7 @@ import type {
   AdjustInput,
   Adjustment,
   CookLogEntry,
+  Dinner,
   Gap,
   PantryCategory,
   PantryItem,
@@ -167,5 +168,12 @@ export const api = {
         opts,
       ),
     clear: (ids?: string[]) => call<{ removed: number }>('POST', 'shopping/clear', { ids }),
+  },
+  dinners: {
+    list: (range: { from: string; to: string }) => call<Dinner[]>('GET', `dinners${qs(range)}`),
+    get: (date: string) => call<Dinner>('GET', `dinners/${id(date)}`),
+    set: (date: string, body: { recipeId?: string | null; servings?: number | null; note?: string | null }) =>
+      call<Dinner>('PUT', `dinners/${id(date)}`, body),
+    clear: (date: string) => call<{ ok: true; cleared: boolean }>('DELETE', `dinners/${id(date)}`),
   },
 }

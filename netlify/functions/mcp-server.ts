@@ -1,6 +1,8 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import {
+  CalendarDate,
+  DinnerInput,
   Level,
   PantryCategory,
   PantryItem,
@@ -283,6 +285,55 @@ export function createMcpServer(services: Services): McpServer {
     guard(async (a: { ids?: string[] }) => ({ cleared: await services.shopping.clear(a.ids) })),
   )
 
+  // ------------------------------------------------------------------ dinners
+
+  server.registerTool(
+    'dinner_list',
+    {
+      description:
+        'The dinners set on the calendar, one per date, from one date to another inclusive. Dates are plain YYYY-MM-DD in the owner\'s own calendar, never converted. With no range, the seven days behind and ahead of today by the UTC clock; pass the range when the owner\'s date matters.',
+      inputSchema: {
+        from: CalendarDate.optional().describe('First date, YYYY-MM-DD.'),
+        to: CalendarDate.optional().describe('Last date, YYYY-MM-DD, inclusive.'),
+      },
+    },
+    guard(async (a: { from?: string; to?: string }) => {
+      const today = new Date()
+      const day = (offset: number) => {
+        const d = new Date(today)
+        d.setUTCDate(d.getUTCDate() + offset)
+        return d.toISOString().slice(0, 10)
+      }
+      return services.dinners.list({ from: a.from ?? day(-7), to: a.to ?? day(7) })
+    }),
+  )
+
+  server.registerTool(
+    'dinner_set',
+    {
+      description:
+        'Set the dinner for one date, replacing what was there. Give a recipe id from recipe_list, or a note such as "out" or "leftovers", or both. servings is optional and defaults to the recipe\'s own. An unknown recipe id is refused. Call it once per date after the owner agrees to a week.',
+      inputSchema: {
+        date: CalendarDate.describe('YYYY-MM-DD, the owner\'s own calendar date.'),
+        recipeId: z.string().optional(),
+        servings: z.number().int().positive().optional(),
+        note: z.string().optional(),
+      },
+    },
+    guard(async (a: { date: string; recipeId?: string; servings?: number; note?: string }) =>
+      services.dinners.set(DinnerInput.parse(a)),
+    ),
+  )
+
+  server.registerTool(
+    'dinner_clear',
+    {
+      description: 'Clear the dinner on one date. Returns whether anything was there.',
+      inputSchema: { date: CalendarDate.describe('YYYY-MM-DD.') },
+    },
+    guard(async (a: { date: string }) => ({ cleared: await services.dinners.clear(a.date) })),
+  )
+
   // ------------------------------------------------------------------ resources
 
   server.registerResource(
@@ -353,8 +404,8 @@ export function createMcpServer(services: Services): McpServer {
         [
           `Plan ${nights ?? '5'} dinners for this week from what I have.`,
           SHARED_RULES,
-          'Also call cook_log_list so you do not repeat what I cooked recently. Check recipe_gaps for each candidate, then give me the dinners and one combined list of what must be bought.',
-          'If I say yes, call recipe_save for any new recipes and shopping_list_add once with the combined list.',
+          'Also call dinner_list to see what is already set and cook_log_list so you do not repeat what I cooked recently. Check recipe_gaps for each candidate, then give me the dinners by date and one combined list of what must be bought.',
+          'If I say yes, call recipe_save for any new recipes, dinner_set once per date with my own calendar dates, and shopping_list_add once with the combined list.',
         ].join('\n\n'),
       ),
   )

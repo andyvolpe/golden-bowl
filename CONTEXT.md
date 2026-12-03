@@ -95,3 +95,13 @@ _Avoid_: deduction, auto-deduct
 **Shopping line**:
 An entry on the shopping list, with an optional quantity and a free-text note.
 _Avoid_: item, shopping item, reason (reason belongs to adjustments)
+
+### Calendar
+
+**Dinner**:
+The recipe, or a note such as "out" or "leftovers", set for one date's evening meal. One per date. Stored on the server so every device and Claude see the same week.
+_Avoid_: plan (that is the withdrawal plan), meal plan, slot, tonight (tonight is today's dinner, not a separate thing)
+
+**Calendar**:
+The dinners for a run of dates: the week ahead set by the owner or by Claude, the days behind filled from the cook log.
+_Avoid_: schedule, meal planner, menu

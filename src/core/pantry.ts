@@ -2,7 +2,7 @@
 import { findTypicalPackage } from './packages'
 import { scaleAmount } from './scaling'
 import { conv, family, pluralUnit, roundUnit } from './units'
-import type { Gap, Ingredient, PantryItem, Recipe, StockStatus } from './types'
+import type { Gap, Ingredient, PantryItem, Recipe, Shortfall, StockStatus } from './types'
 
 /** qty 0 is out; qty at or below par is low; else have. Level items store packages with par 0.25. */
 export function status(item: PantryItem): StockStatus {
@@ -72,6 +72,7 @@ export function ingredientStatus(
     ingredientName: ing.name,
     optional: ing.optional,
     itemName: item?.name ?? null,
+    pantryItemId: item?.id ?? null,
   }
   if (!item) return { ...base, status: 'untracked', shortfall: null, unit: null, manual: false }
   const st = status(item)
@@ -130,4 +131,36 @@ export function readiness(gaps: Gap[]): Readiness {
   const short = counted.filter((g) => g.status === 'out' || g.shortfall !== null)
   const unknown = counted.filter((g) => g.manual && !short.includes(g))
   return { state: short.length > 0 ? 'short' : unknown.length > 0 ? 'unknown' : 'ready', short, unknown }
+}
+
+/**
+ * The week's shopping in one pass: every short line from every dinner's gaps, merged by pantry
+ * item. Numeric shortfalls add up in the item unit. A manual line (a unit the app refused to
+ * convert) makes the whole item manual, with no amount, so the owner types it. A level item
+ * that is low or out appears once with no amount. Optional, ready and untracked lines drop out.
+ * Order is first appearance.
+ */
+export function mergeShortfalls(gaps: Gap[]): Shortfall[] {
+  const out = new Map<string, Shortfall>()
+  for (const g of gaps) {
+    if (g.optional || !g.pantryItemId) continue
+    const short = g.manual || g.status === 'low' || g.status === 'out'
+    if (!short) continue
+    const prev = out.get(g.pantryItemId)
+    const line: Shortfall = prev ?? {
+      pantryItemId: g.pantryItemId,
+      name: g.itemName ?? g.ingredientName,
+      shortfall: null,
+      unit: g.unit,
+      manual: false,
+    }
+    if (g.manual) {
+      line.manual = true
+      line.shortfall = null
+    } else if (!line.manual && g.shortfall !== null) {
+      line.shortfall = (line.shortfall ?? 0) + g.shortfall
+    }
+    out.set(g.pantryItemId, line)
+  }
+  return [...out.values()]
 }

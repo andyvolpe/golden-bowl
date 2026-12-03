@@ -286,6 +286,35 @@ export const CookSession = z.object({
 })
 export type CookSession = z.infer<typeof CookSession>
 
+// ---------------------------------------------------------------- calendar
+
+/** A plain calendar date, the device's own, as YYYY-MM-DD. Never converted. */
+export const CalendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
+export type CalendarDate = z.infer<typeof CalendarDate>
+
+/** Dinner: "The recipe, or a note such as "out" or "leftovers", set for one date's evening meal. One per date." */
+export const Dinner = z.object({
+  date: CalendarDate,
+  recipeId: z.string().nullable(),
+  /** The recipe's title at read time. Null when the dinner is a note or the recipe is gone. */
+  title: z.string().nullable(),
+  /** Null means the recipe's own servings. */
+  servings: z.number().int().positive().nullable(),
+  note: z.string().nullable(),
+  updatedAt: z.string().optional(),
+})
+export type Dinner = z.infer<typeof Dinner>
+
+export const DinnerInput = z
+  .object({
+    date: CalendarDate,
+    recipeId: z.string().nullable().optional(),
+    servings: z.number().int().positive().nullable().optional(),
+    note: z.string().trim().min(1).nullable().optional(),
+  })
+  .refine((v) => !!v.recipeId || !!v.note, { message: 'A dinner needs a recipe or a note' })
+export type DinnerInput = z.infer<typeof DinnerInput>
+
 // ---------------------------------------------------------------- shopping
 
 /** Shopping line: "An entry on the shopping list, with an optional quantity and a free-text note." */
@@ -384,5 +413,18 @@ export const Gap = z.object({
   optional: z.boolean().default(false),
   /** The pantry item's own name, for copy. Null when untracked. */
   itemName: z.string().nullable().default(null),
+  /** The pantry item the line is checked against. Null when untracked. */
+  pantryItemId: z.string().nullable().default(null),
 })
 export type Gap = z.infer<typeof Gap>
+
+/** Shortfall: one item short across a run of dinners, the amounts summed in the item unit. */
+export const Shortfall = z.object({
+  pantryItemId: z.string(),
+  name: z.string(),
+  /** Null when any line needs typing by hand, or the item is tracked by level. */
+  shortfall: z.number().nullable(),
+  unit: z.string().nullable(),
+  manual: z.boolean(),
+})
+export type Shortfall = z.infer<typeof Shortfall>

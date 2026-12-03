@@ -100,4 +100,17 @@ describe('rest api', () => {
     expect((await call('POST', 'pantry/nope/adjust', { clientId: cid(), reason: 'used', delta: 1 })).status).toBe(404)
     expect((await call('POST', 'pantry/flour/adjust', { clientId: cid(), reason: 'used', delta: 0.5 })).status).toBe(200)
   })
+
+  it('sets, reads, lists and clears dinners by date', async () => {
+    expect((await call('PUT', 'dinners/2026-12-05', { note: 'out' })).status).toBe(200)
+    expect((await call('PUT', 'dinners/2026-12-06', { recipeId: 'nope' })).status).toBe(404)
+    expect((await call('PUT', 'dinners/2026-12-06', {})).status).toBe(400)
+    expect((await call('GET', 'dinners?from=2026-12-01')).status).toBe(400)
+    const week = await (await call('GET', 'dinners?from=2026-12-01&to=2026-12-07')).json()
+    expect(week).toHaveLength(1)
+    expect(week[0]).toMatchObject({ date: '2026-12-05', note: 'out', recipeId: null })
+    expect((await call('GET', 'dinners/2026-12-05')).status).toBe(200)
+    expect(await (await call('DELETE', 'dinners/2026-12-05')).json()).toEqual({ ok: true, cleared: true })
+    expect((await call('GET', 'dinners/2026-12-05')).status).toBe(404)
+  })
 })

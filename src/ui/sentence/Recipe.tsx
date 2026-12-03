@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { fmtAmt, gaps as computeGaps, readiness, scaleRecipe } from '@core/index'
 import { api } from '../api/client'
-import { announceShoppingChange, setTonight, startCookSession, usePantry, useResource, useTonight } from '../data'
+import { addDays, announceDinnerChange, announceShoppingChange, dayWord, startCookSession, todayKey, useDinners, usePantry, useResource } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage, words } from '../lib/labels'
 import { Confirm, Foot, Head, Layer, Word, gapName, list, useHour } from './shared'
@@ -16,7 +16,8 @@ export function Recipe() {
   const navigate = useNavigate()
   const recipe = useResource(() => api.recipes.get(id), [id])
   const { items, loading } = usePantry()
-  const tonightId = useTonight()
+  const today = todayKey()
+  const { dinners } = useDinners(today, addDays(today, 6))
   const [servings, setServings] = useState<number | null>(null)
   const [reply, setReply] = useState<ReactNode>(null)
   const [deleting, setDeleting] = useState(false)
@@ -49,7 +50,25 @@ export function Recipe() {
   }
 
   const short = state?.short ?? []
-  const isTonight = tonightId === r.id
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i))
+  const setFor = (dinners ?? []).filter((d) => d.recipeId === r.id).map((d) => d.date)
+  async function setDinner(date: string) {
+    try {
+      await api.dinners.set(date, { recipeId: r!.id, servings: n !== r!.servings ? n : null })
+      announceDinnerChange()
+      setReply(null)
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+  }
+  async function clearDinner(date: string) {
+    try {
+      await api.dinners.clear(date)
+      announceDinnerChange()
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+  }
   async function putMissing() {
     const lines = short.map((g) => ({
       name: g.itemName ?? g.ingredientName,
@@ -66,7 +85,6 @@ export function Recipe() {
     setBusy(true)
     try {
       await api.recipes.delete(r!.id)
-      if (isTonight) setTonight(null)
       navigate('/', { replace: true })
     } catch (e) {
       setReply(<>{errorMessage(e)}</>)
@@ -126,12 +144,23 @@ export function Recipe() {
           {reply ? <span className={styles.replyInline}> {reply}</span> : null}
         </p>
         <p className={styles.hints}>
-          {isTonight ? (
-            <Word onClick={() => setTonight(null)}>planned for tonight, unplan</Word>
-          ) : (
-            <Word onClick={() => setTonight(r.id)}>plan for tonight</Word>
-          )}
-          <span className={styles.dot}> · </span>
+          <span className={styles.muted}>Dinner{n !== r.servings ? ` for ${n}` : ''}: </span>
+          {days.map((key, i) => (
+            <span key={key}>
+              {i > 0 ? <span className={styles.dot}> · </span> : null}
+              {setFor.includes(key) ? (
+                <>
+                  <span className={styles.muted}>{dayWord(key, today).toLowerCase()}, set</span>
+                  {', '}
+                  <Word onClick={() => void clearDinner(key)}>clear</Word>
+                </>
+              ) : (
+                <Word onClick={() => void setDinner(key)}>{dayWord(key, today).toLowerCase()}</Word>
+              )}
+            </span>
+          ))}
+        </p>
+        <p className={styles.hints}>
           <Word to={`/recipes/${encodeURIComponent(r.id)}/edit`}>edit</Word>
           <span className={styles.dot}> · </span>
           {deleting ? (

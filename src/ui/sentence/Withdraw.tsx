@@ -10,7 +10,7 @@ import { fmtAmt, fmtQty, isCount, pluralUnit } from '@core/index'
 import type { Level, WithdrawalLine, WithdrawalPlan } from '@core/index'
 import { api } from '../api/client'
 import { useToast } from '../components'
-import { clearCookSession, readCookSession, readTonight, setTonight, usePantry } from '../data'
+import { clearCookSession, readCookSession, usePantry } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage, trimNumber } from '../lib/labels'
 import { Word } from './shared'
@@ -74,7 +74,6 @@ export function Withdraw({
 
   const leave = () => {
     if (readCookSession()?.recipeId === recipeId) clearCookSession()
-    if (readTonight() === recipeId) setTonight(null)
     navigate('/', { replace: true })
   }
 

@@ -70,7 +70,12 @@ needed, is a parameter.
   converted amount with qty and reports status and shortfall in the item's unit. Level items
   report status with shortfall null.
 - `gaps(recipe: Recipe, items: PantryItem[], servings: number): Gap[]`
-  One Gap per ingredient, in position order.
+  One Gap per ingredient, in position order. Each carries `pantryItemId` when tracked.
+- `mergeShortfalls(gaps: Gap[]): Shortfall[]`
+  The week's shopping in one pass: the short lines from any number of dinners' gaps, merged
+  by pantry item, numeric shortfalls summed in the item unit. A manual line makes the item
+  manual with a null amount; a low or out level item appears once with a null amount.
+  Optional, ready and untracked lines drop out. Order is first appearance.
 
 ## withdraw.ts
 

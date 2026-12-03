@@ -455,3 +455,43 @@ button.footWord { appearance: none; background: none; border: 0; border-bottom: 
 button.footWord.footPrimary { font-family: var(--serif); font-size: 20px; }
 /* A button is inline-block whatever display says, so its box is the line height; give it the text's. */
 button.item { line-height: 1.3; vertical-align: baseline; }
+
+/* ---- the week ---- */
+.day {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--f-rule);
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--f-ink2);
+  max-width: 66ch;
+}
+.day:last-of-type { border-bottom: 1px solid var(--f-rule); }
+.dayPast { color: var(--f-ink3); }
+.dayWord { color: var(--f-ink3); font-size: 13px; letter-spacing: 0.02em; }
+.dayBody { min-width: 0; }
+.dayBody .acts { margin: 8px 0 4px; }
+.dayForm { display: block; margin: 4px 0; }
+.dayInput {
+  width: 100%;
+  max-width: 34ch;
+  border: 0;
+  border-bottom: 1px solid var(--f-rule);
+  background: transparent;
+  color: var(--f-ink);
+  font: inherit;
+  padding: 2px 0;
+  outline: none;
+}
+.dayInput:focus { border-bottom-color: var(--f-accent); }
+.dayInput::placeholder { color: var(--f-ink3); }
+.dayMatches { display: block; }
+.dayMatches > * { margin-right: 18px; }
+@media (max-width: 600px) {
+  .day { grid-template-columns: 1fr; row-gap: 0; padding: 9px 0; }
+  .dayWord { display: block; }
+}

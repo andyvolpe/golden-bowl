@@ -133,6 +133,15 @@ export const shoppingList = pgTable('shopping_list', {
   addedAt: ts('added_at').notNull().defaultNow(),
 })
 
+/** Dinner: the recipe, or a note, set for one date. Keyed by the device's calendar date, stored as text. */
+export const dinners = pgTable('dinners', {
+  date: text('date').primaryKey(),
+  recipeId: text('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
+  servings: integer('servings'),
+  note: text('note'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+})
+
 export const settings = pgTable('settings', {
   key: text('key').primaryKey(),
   value: jsonb('value').notNull(),

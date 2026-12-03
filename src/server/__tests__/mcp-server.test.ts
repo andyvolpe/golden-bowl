@@ -48,13 +48,14 @@ const bakingRecipe = {
 }
 
 describe('mcp server', () => {
-  it('lists all 13 tools', async () => {
+  it('lists all 16 tools', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'pantry_list', 'pantry_history', 'recipe_list', 'recipe_get', 'recipe_gaps',
         'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive',
         'recipe_save', 'shopping_list_add', 'shopping_list_clear',
+        'dinner_list', 'dinner_set', 'dinner_clear',
       ].sort(),
     )
   })
@@ -175,6 +176,19 @@ describe('mcp handler auth', () => {
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('application/json')
-    expect((await res.json()).result.tools).toHaveLength(13)
+    expect((await res.json()).result.tools).toHaveLength(16)
+  })
+
+  it('sets, lists and clears a dinner, refusing an unknown recipe', async () => {
+    await call('pantry_add', { name: 'Flour', category: 'baking', unit: 'g', qty: 1000 })
+    await call('recipe_save', { recipe: bakingRecipe })
+    const set = await call('dinner_set', { date: '2026-12-05', recipeId: 'cookies', servings: 24 })
+    expect(set.json).toMatchObject({ date: '2026-12-05', recipeId: 'cookies', title: 'Cookies', servings: 24 })
+    const bad = await call('dinner_set', { date: '2026-12-06', recipeId: 'nope' })
+    expect(bad.isError).toBe(true)
+    expect(bad.text).toContain('Recipe not found')
+    const week = await call('dinner_list', { from: '2026-12-01', to: '2026-12-07' })
+    expect(week.json.map((d: { date: string }) => d.date)).toEqual(['2026-12-05'])
+    expect((await call('dinner_clear', { date: '2026-12-05' })).json).toEqual({ cleared: true })
   })
 })

@@ -34,6 +34,10 @@ Shapes are the shared Zod schemas in `src/core/types.ts`. The typed client is `s
 | `POST /shopping` | `{ lines: ShoppingLineInput[] }` | 201 `ShoppingLine[]` |
 | `POST /shopping/:id/bought` | `{ restock?: boolean, clientId?: string }`; `clientId` is required when `restock` is true | `{ line, adjustment: AdjustResult or null }`. A restock adds one package (note `restocked 1 bag = 2270 g`), or sets a level item to full; a quantity item with no package size is 400 "No package size known for ..." and nothing is written |
 | `POST /shopping/clear` | `{ ids?: string[] }` (omitted clears bought lines) | `{ removed: number }` |
+| `GET /dinners?from=&to=` | none; both dates required as YYYY-MM-DD, inclusive | `Dinner[]` in date order |
+| `GET /dinners/:date` | none | `Dinner`, or 404 |
+| `PUT /dinners/:date` | `{ recipeId?, servings?, note? }`; a recipe or a note is required | `Dinner`; replaces the date. An unknown recipe is 404 |
+| `DELETE /dinners/:date` | none | `{ ok: true, cleared: boolean }` |
 
 Every route that writes a ledger row takes a client generated `clientId` (`POST /pantry`, `PATCH /pantry/:id`, `POST /pantry/:id/adjust`, `POST /cooks/finish` and its lines, and a restocking `POST /shopping/:id/bought`); the server never invents one on this transport. Fractional quantities or deltas for quantity-tracked items in a count-family unit are 400.
 

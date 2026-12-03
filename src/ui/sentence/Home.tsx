@@ -6,23 +6,26 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { RecipeCategory, fmtAmt, isCount, readiness } from '@core/index'
-import type { PantryItem, ShoppingLine } from '@core/index'
+import type { Gap, PantryItem, ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { RecipeSummary } from '../api/client'
 import {
+  addDays,
+  announceDinnerChange,
   announceShoppingChange,
   clearCookSession,
-  setTonight,
   startCookSession,
+  todayKey,
   useCookSession,
+  useDinners,
   usePantry,
   useResource,
-  useTonight,
 } from '../data'
 import { cx } from '../lib/cx'
-import { CATEGORY_ORDER, itemStatus, quantityText, stepFor, words } from '../lib/labels'
+import { CATEGORY_ORDER, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
 import { parseLine } from '../lib/parseLine'
 import { Confirm, Foot, Head, Layer, Tell, Word, gapName, ilink, list, rlink, useHashScroll, useHour, whenWord } from './shared'
+import { WEEK_DAYS, Week } from './Week'
 import styles from './sentence.module.css'
 
 const EXAMPLES = ['3 lemons', 'cooked the ragu', 'what is low', 'paprika']
@@ -35,7 +38,10 @@ export function Home() {
   const shopping = useResource(() => api.shopping.list({ includeDone: true }), [])
   const { items, adjust, upsert, loading } = usePantry()
   const session = useCookSession()
-  const tonightId = useTonight()
+  const today = todayKey()
+  const { dinners } = useDinners(today, addDays(today, WEEK_DAYS - 1))
+  const tonight = dinners?.find((d) => d.date === today) ?? null
+  const [tonightGaps, setTonightGaps] = useState<Gap[] | null>(null)
   const [reply, setReply] = useState<ReactNode>(null)
   const [lines, setLines] = useState<ShoppingLine[]>([])
   const [abandoning, setAbandoning] = useState(false)
@@ -65,16 +71,38 @@ export function Home() {
     }
     return [...(recipes.data ?? [])].sort((a, b) => rank(a) - rank(b))
   }, [recipes.data])
-  const planned = tonightId ? ranked.find((r) => r.id === tonightId) ?? null : null
+  const planned = tonight?.recipeId ? ranked.find((r) => r.id === tonight.recipeId) ?? null : null
+  const plannedServings = planned ? tonight?.servings ?? planned.servings : null
+  // The recipe list carries gaps at its own servings; tonight at another count is fetched.
+  useEffect(() => {
+    let live = true
+    if (!planned || plannedServings === null || plannedServings === planned.servings) {
+      setTonightGaps(null)
+      return
+    }
+    api.recipes.gaps(planned.id, plannedServings).then((g) => live && setTonightGaps(g)).catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [planned, plannedServings])
+  const noteOnly = tonight && !planned && tonight.note ? tonight.note : null
   const cooking = session ? ranked.find((r) => r.id === session.recipeId) ?? null : null
-  const first = planned ?? ranked[0]
-  const firstState = first ? readiness(first.gaps ?? []) : null
+  const first = planned ?? (noteOnly ? undefined : ranked[0])
+  const firstState = first ? readiness((planned && tonightGaps) || first.gaps || []) : null
   const others = ranked.filter((r) => r.id !== first?.id).slice(0, 2)
   const open = lines.filter((l) => !l.done)
 
   const start = (r: RecipeSummary) => {
-    startCookSession(r.id, r.servings)
+    startCookSession(r.id, r.id === planned?.id && plannedServings ? plannedServings : r.servings)
     navigate(`/recipes/${encodeURIComponent(r.id)}/cook`)
+  }
+  async function clearTonight() {
+    try {
+      await api.dinners.clear(today)
+      announceDinnerChange()
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
   }
 
   async function putOnList(item: PantryItem) {
@@ -222,11 +250,16 @@ export function Home() {
               )}
             </p>
           </>
+        ) : noteOnly ? (
+          <p className={styles.sentence}>
+            <em>{noteOnly.charAt(0).toUpperCase() + noteOnly.slice(1)}</em> {whenWord(hour).toLowerCase()}.
+          </p>
         ) : !first ? (
-          <p className={styles.sentence}>{recipes.loading ? 'Loading.' : 'No recipes yet.'}</p>
+          <p className={styles.sentence}>{recipes.loading || dinners === null ? 'Loading.' : 'No recipes yet.'}</p>
         ) : planned ? (
           <p className={styles.sentence}>
-            {whenWord(hour)} you planned <em>{first.title}</em>.{' '}
+            {whenWord(hour)} is <em>{first.title}</em>
+            {plannedServings && plannedServings !== first.servings ? ` for ${plannedServings}` : ''}.{' '}
             {firstState?.state === 'ready'
               ? 'Everything is here.'
               : firstState?.state === 'short'
@@ -260,7 +293,7 @@ export function Home() {
             {planned ? (
               <>
                 <span className={styles.sep}> · </span>
-                <Word onClick={() => setTonight(null)}>Unplan</Word>
+                <Word onClick={() => void clearTonight()}>Clear</Word>
               </>
             ) : others.length ? (
               <span className={styles.else}>
@@ -276,7 +309,26 @@ export function Home() {
             ) : null}
           </p>
         ) : null}
-        {!first && !recipes.loading ? (
+        {noteOnly && !session ? (
+          <p className={styles.actions}>
+            <Word onClick={() => void clearTonight()} className={styles.primary}>
+              Clear
+            </Word>
+            {ranked.length ? (
+              <span className={styles.else}>
+                {' '}
+                or cook{' '}
+                {ranked.slice(0, 2).map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 ? ' or ' : ''}
+                    <Word to={rlink(r)}>{r.title}</Word>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+        {!first && !noteOnly && !recipes.loading && dinners !== null ? (
           <p className={styles.actions}>
             <Word to="/recipes/new" className={styles.primary}>
               Add a recipe
@@ -286,6 +338,8 @@ export function Home() {
       </section>
 
       <Tell key={tellStart} onTell={tell} reply={reply} suggest={suggestions} examples={EXAMPLES} initial={tellStart} />
+
+      <Week today={today} dinners={dinners} ranked={ranked} pantryReady={!loading} />
 
       <section id="list" className={styles.part}>
         <h2 className={styles.caps}>List</h2>
@@ -377,6 +431,7 @@ export function Home() {
       <Foot
         parts={[
           { id: 'tonight', label: 'Tonight' },
+          { id: 'week', label: 'Week' },
           { id: 'list', label: 'List', count: open.length },
           { id: 'pantry', label: 'Pantry', count: low.length },
           { id: 'recipes', label: 'Recipes' },

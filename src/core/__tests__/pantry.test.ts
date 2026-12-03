@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fillRatio, gaps, ingredientStatus, readiness, status } from '../pantry'
+import { fillRatio, gaps, ingredientStatus, mergeShortfalls, readiness, status } from '../pantry'
+import type { Gap } from '../types'
 import { item, loadPantry, loadRecipes } from './helpers'
 
 describe('status', () => {
@@ -99,17 +100,79 @@ describe('readiness', () => {
   })
   it('is ready when every tracked line is there, ignoring untracked and optional ones', () => {
     const r = readiness([
-      { ingredientPosition: 0, ingredientName: 'salt', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false, itemName: null },
-      { ingredientPosition: 1, ingredientName: 'flour', status: 'low', shortfall: null, unit: 'g', manual: false, optional: false, itemName: null },
-      { ingredientPosition: 2, ingredientName: 'chives', status: 'out', shortfall: 1, unit: '', manual: false, optional: true, itemName: null },
+      { ingredientPosition: 0, ingredientName: 'salt', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false, itemName: null, pantryItemId: null },
+      { ingredientPosition: 1, ingredientName: 'flour', status: 'low', shortfall: null, unit: 'g', manual: false, optional: false, itemName: null, pantryItemId: null },
+      { ingredientPosition: 2, ingredientName: 'chives', status: 'out', shortfall: 1, unit: '', manual: false, optional: true, itemName: null, pantryItemId: null },
     ])
     expect(r).toMatchObject({ state: 'ready', short: [], unknown: [] })
   })
   it('is unknown, not ready, when a line cannot be checked', () => {
     const r = readiness([
-      { ingredientPosition: 0, ingredientName: 'cream', status: 'have', shortfall: null, unit: 'ml', manual: true, optional: false, itemName: null },
+      { ingredientPosition: 0, ingredientName: 'cream', status: 'have', shortfall: null, unit: 'ml', manual: true, optional: false, itemName: null, pantryItemId: null },
     ])
     expect(r.state).toBe('unknown')
     expect(r.unknown).toHaveLength(1)
+  })
+})
+
+describe('mergeShortfalls', () => {
+  const pantry = loadPantry()
+  const paprikash = loadRecipes()['chicken-paprikash']!
+  const g = (over: Partial<Gap>): Gap => ({
+    ingredientPosition: 0,
+    ingredientName: 'x',
+    status: 'low',
+    shortfall: 1,
+    unit: 'g',
+    manual: false,
+    optional: false,
+    itemName: null,
+    pantryItemId: null,
+    ...over,
+  })
+
+  it('carries the pantry item id on every gap', () => {
+    const chicken = gaps(paprikash, pantry, 10).find((x) => x.ingredientName.includes('chicken thighs'))!
+    expect(chicken.pantryItemId).toBe('chicken-thigh')
+  })
+  it('sums shortfalls for one item across dinners, in the item unit', () => {
+    const merged = mergeShortfalls([
+      g({ pantryItemId: 'chicken-thigh', itemName: 'Chicken thighs', shortfall: 1815 }),
+      g({ pantryItemId: 'chicken-thigh', itemName: 'Chicken thighs', shortfall: 228 }),
+      g({ pantryItemId: 'lard', itemName: 'Lard', status: 'out', shortfall: 55 }),
+    ])
+    expect(merged).toEqual([
+      { pantryItemId: 'chicken-thigh', name: 'Chicken thighs', shortfall: 2043, unit: 'g', manual: false },
+      { pantryItemId: 'lard', name: 'Lard', shortfall: 55, unit: 'g', manual: false },
+    ])
+  })
+  it('keeps a manual line once with a null shortfall', () => {
+    const merged = mergeShortfalls([
+      g({ pantryItemId: 'ap-flour', itemName: 'Flour', manual: true, shortfall: null }),
+      g({ pantryItemId: 'ap-flour', itemName: 'Flour', manual: true, shortfall: null }),
+    ])
+    expect(merged).toEqual([{ pantryItemId: 'ap-flour', name: 'Flour', shortfall: null, unit: 'g', manual: true }])
+  })
+  it('turns a sum manual when one of its lines is', () => {
+    const merged = mergeShortfalls([
+      g({ pantryItemId: 'ap-flour', itemName: 'Flour', shortfall: 100 }),
+      g({ pantryItemId: 'ap-flour', itemName: 'Flour', manual: true, shortfall: null }),
+    ])
+    expect(merged).toEqual([{ pantryItemId: 'ap-flour', name: 'Flour', shortfall: null, unit: 'g', manual: true }])
+  })
+  it('drops optional, ready and untracked lines', () => {
+    const merged = mergeShortfalls([
+      g({ pantryItemId: 'bay-leaf', itemName: 'Bay', optional: true, status: 'out', shortfall: 2 }),
+      g({ pantryItemId: 'garlic', itemName: 'Garlic', status: 'have', shortfall: null }),
+      g({ pantryItemId: null, itemName: null, status: 'untracked', shortfall: null, unit: null }),
+    ])
+    expect(merged).toEqual([])
+  })
+  it('keeps a level item that is low or out once, with no amount', () => {
+    const merged = mergeShortfalls([
+      g({ pantryItemId: 'paprika-sweet', itemName: 'Sweet paprika', status: 'out', shortfall: null, unit: 'jar' }),
+      g({ pantryItemId: 'paprika-sweet', itemName: 'Sweet paprika', status: 'out', shortfall: null, unit: 'jar' }),
+    ])
+    expect(merged).toEqual([{ pantryItemId: 'paprika-sweet', name: 'Sweet paprika', shortfall: null, unit: 'jar', manual: false }])
   })
 })

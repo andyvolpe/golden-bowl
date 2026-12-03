@@ -2,6 +2,8 @@ import type { Context } from '@netlify/functions'
 import { z } from 'zod'
 import {
   AdjustInput,
+  CalendarDate,
+  DinnerInput,
   PantryCategory,
   PantryItemInput,
   PantryItemPatch,
@@ -56,6 +58,11 @@ const BoughtBody = z
   .refine((b) => !b.restock || b.clientId, { message: 'clientId is required when restock is true', path: ['clientId'] })
 const ClearBody = z.object({ ids: z.array(z.string()).optional() })
 const RecipePutBody = RecipeInput.extend({ id: z.string().optional() })
+const DinnerPutBody = z.object({
+  recipeId: z.string().nullable().optional(),
+  servings: z.number().int().positive().nullable().optional(),
+  note: z.string().nullable().optional(),
+})
 
 function query<S extends z.ZodType>(url: URL, name: string, schema: S): z.output<S> | undefined {
   const v = url.searchParams.get(name)
@@ -180,6 +187,27 @@ async function route(
     }
     if (n === 3 && b && c === 'bought' && m === 'POST') {
       return json(await s.shopping.markBought(b, await parseJson(req, BoughtBody)))
+    }
+  }
+
+  // ---- dinners
+  if (a === 'dinners') {
+    if (n === 1 && m === 'GET') {
+      const from = query(url, 'from', CalendarDate)
+      const to = query(url, 'to', CalendarDate)
+      if (!from || !to) throw new HttpError(400, 'from and to are required, as YYYY-MM-DD')
+      return json(await s.dinners.list({ from, to }))
+    }
+    if (n === 2 && b && m === 'GET') {
+      const d = await s.dinners.get(b)
+      return d ? json(d) : error(404, `No dinner on ${b}`)
+    }
+    if (n === 2 && b && m === 'PUT') {
+      const body = await parseJson(req, DinnerPutBody)
+      return json(await s.dinners.set(DinnerInput.parse({ ...body, date: b })))
+    }
+    if (n === 2 && b && m === 'DELETE') {
+      return json({ ok: true, cleared: await s.dinners.clear(b) })
     }
   }
 

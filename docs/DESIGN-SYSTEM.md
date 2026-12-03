@@ -124,14 +124,22 @@ right: Home, Pantry, Cancel or Back, and a sync word that appears only when a ch
 not saved), then a `lead` (the sentence, the actions, an aside), then parts with caps
 headings, then a `Foot`.
 
-**Home** (`/`). The sentence: what you can make, or what you planned, or what you are
-mid-way through cooking (Resume · Abandon). Then the input. Then List, Pantry, Recipes as
-prose. The foot reads Tonight · List n · Pantry n · Recipes and underlines the part on
-screen.
+**Home** (`/`). The sentence: tonight's dinner if one is set, else what you can make, or
+what you are mid-way through cooking (Resume · Abandon). Then the input. Then Week: one
+line a day for today and the six days after, the day's word in quiet ink, then the dinner as
+a pressable item with its flag (ready, short 3, unsure) or "nothing yet". Pressing a day opens
+the acts line under it: the three readiest recipes as words, "leftovers of X" (X being the
+night before's dinner or the latest cook), a short input for a recipe or a note such as "out",
+and Clear. A leftovers day offers "open X" so the recipe is a press away. Under the week, one sentence on what the week is short with
+"Add missing for the week to list", and a quiet "Earlier" that unfolds the seven days behind
+from the cook log. Then List, Pantry, Recipes as prose. The foot reads Tonight · Week ·
+List n · Pantry n · Recipes and underlines the part on screen.
 
 **A recipe** (`/recipes/:id`). The sentence is the title. Under it: Start cooking ·
 Serves 10 · fewer · more, then a sentence on what is short with "Add missing to list".
-Then quiet words: plan for tonight · edit · delete. Ingredients run in as prose, short
+Then a quiet line of days, "Dinner: tonight · tomorrow · Thursday …", each a word that sets
+this recipe for that day at the servings shown; a day already set reads as text with
+"clear". Then edit · delete. Ingredients run in as prose, short
 ones flagged in the accent with ", out" or ", short". The method is a numbered list with
 the step title in the serif.
 

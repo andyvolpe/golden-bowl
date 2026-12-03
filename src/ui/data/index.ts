@@ -15,3 +15,4 @@ export {
 export type { StoredCookSession } from './cookSession'
 export { useShoppingCount, announceShoppingChange } from './shopping'
 export { readTonight, setTonight, useTonight } from './tonight'
+export { addDays, announceDinnerChange, dateKey, dayWord, pastDayWord, todayKey, useDinners } from './dinners'
