@@ -2,7 +2,8 @@
 
 One Netlify site built from GitHub `main`, one Neon Postgres database, four environment
 variables. Decided in BOWL-11 on 2 December 2026; see ADR 0002's amendment for why Neon is
-created directly rather than through Netlify.
+created directly rather than through Netlify. The site is `goldenbowlapp` on Netlify, at
+https://goldenbowlapp.netlify.app, first deployed 3 December 2026.
 
 ## Once
 
@@ -41,6 +42,6 @@ push, since the deploy does not run migrations.
 
 - Open the site on the phone, sign in, open a recipe, adjust a pantry item, see the ledger
   row under History.
-- `curl -s -X POST https://<site>/mcp -H "Authorization: Bearer $MCP_TOKEN" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+- `curl -s -X POST https://goldenbowlapp.netlify.app/mcp -H "Authorization: Bearer $MCP_TOKEN" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
   lists sixteen tools. The Accept header must name both types or the transport answers
   "Not Acceptable".
