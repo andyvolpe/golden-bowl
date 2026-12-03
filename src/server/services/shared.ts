@@ -54,15 +54,19 @@ export function toShoppingLine(r: ShoppingRow): ShoppingLine {
     unit: r.unit,
     note: r.note,
     pantryItemId: r.pantryItemId,
-    done: r.done,
+    status: r.status as ShoppingLine['status'],
+    orderUrl: r.orderUrl,
+    ...(r.orderedAt ? { orderedAt: iso(r.orderedAt) } : {}),
     autoAdded: r.autoAdded,
+    source: r.source as ShoppingLine['source'],
     addedAt: iso(r.addedAt),
+    updatedAt: iso(r.updatedAt),
   }
 }
 
 /**
  * Add an auto_added shopping line for a pantry item, or leave an existing open
- * line alone. A bought (done) line with the same slug is reopened.
+ * line alone. A bought line with the same slug is reopened.
  */
 export async function upsertAutoLine(
   tx: Db,
@@ -79,13 +83,14 @@ export async function upsertAutoLine(
       unit: '',
       note,
       pantryItemId: item.id,
-      done: false,
+      status: 'open',
       autoAdded: true,
+      source: 'ui',
     })
-  } else if (existing.done) {
+  } else if (existing.status === 'bought') {
     await tx
       .update(shoppingList)
-      .set({ done: false, autoAdded: true, note, pantryItemId: item.id, qty: null, unit: '', addedAt: new Date() })
+      .set({ status: 'open', orderUrl: null, orderedAt: null, source: 'ui', updatedAt: new Date(), autoAdded: true, note, pantryItemId: item.id, qty: null, unit: '', addedAt: new Date() })
       .where(eq(shoppingList.id, id))
   }
 }
@@ -98,7 +103,7 @@ export async function removeAutoLine(tx: Db, pantryItemId: string): Promise<void
       and(
         eq(shoppingList.pantryItemId, pantryItemId),
         eq(shoppingList.autoAdded, true),
-        eq(shoppingList.done, false),
+        eq(shoppingList.status, 'open'),
       ),
     )
 }

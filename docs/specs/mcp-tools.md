@@ -6,7 +6,7 @@ Every tool returns a text block holding the JSON result (and the same object und
 
 ## Tools
 
-Seventeen tools: seven that read, seven that write, three for the dinner calendar.
+Eighteen tools: seven that read, eight that write, three for the dinner calendar.
 
 | Tool | Input | Output |
 | --- | --- | --- |
@@ -15,17 +15,18 @@ Seventeen tools: seven that read, seven that write, three for the dinner calenda
 | `recipe_list` | `category?`, `query?` | `id, title, subtitle, category, servings, timeTotal, timeLabel, tags, origin` |
 | `recipe_get` | `id` | Full recipe with ingredients and steps |
 | `recipe_gaps` | `id`, `servings?` (default the recipe servings) | `{ recipeId, servings, gaps[] }`, computed by core: per ingredient `status`, `shortfall` in the pantry unit, `unit`, `manual` |
-| `shopping_list_get` | none | Open shopping lines with `id, name, qty, unit, note` |
+| `shopping_list_get` | `includeBought?` | Every line not yet bought, with `id, name, qty, unit, note, status` (`open`, `ordered`, `delivered`), `orderUrl` and `source`; `includeBought` adds bought lines |
 | `cook_log_list` | `since?` (ISO), `limit?` | Cook log entries, newest first |
 | `pantry_add` | `name, category, location?, trackingMode?, unit?, qty?, par?, level?, packagesOnHand?, packageUnit?, packageContains?` | `{ item, adjustment, assumption }`; `assumption` is the note when a typical package size was used or a count was rounded. Giving `level` without `trackingMode` makes the item level tracked; a level item with no known package gets a default package name (`jar` for spice and condiment, else `package`) and no contents |
 | `pantry_adjust` | `item`, exactly one of `delta` / `qty` / `level`, `reason`, `note?`, `clientId?` | `{ item, adjustment, duplicate }`; a repeated `clientId` writes nothing |
 | `pantry_archive` | `item` | The removed item (`archivedAt` set); ledger kept. It leaves `pantry_list` and takes no writes until restored |
 | `pantry_restore` | `item` | The item with `archivedAt` null; undoes `pantry_archive` and keeps the history. An unknown id is an `isError` result |
 | `recipe_save` | `recipe` (RecipeInput) | `{ id, url, warnings }`; `url` is `${PUBLIC_URL or URL}/recipes/${id}`, relative if neither is set. Origin defaults to `claude` when omitted (an explicit `manual` or `imported` is kept) |
-| `shopping_list_add` | `items[]` of `{ name, qty?, unit?, note?, pantryItemId?, replace? }` | The resulting lines, one per pantry item. A line with `pantryItemId` takes the item's name and merges into the line already linked to that item, else into the line with the same name. Quantities in the same unit add; with `replace` true the larger wins, so a computed need (from `recipe_gaps`) replaces itself when asked again rather than adding. Notes join with `; ` and never repeat |
+| `shopping_list_add` | `items[]` of `{ name, qty?, unit?, note?, pantryItemId?, replace? }` | The resulting lines, one per pantry item. A line with `pantryItemId` takes the item's name and merges into the line already linked to that item, else into the line with the same name. Quantities in the same unit add; with `replace` true the larger wins, so a computed need (from `recipe_gaps`) replaces itself when asked again rather than adding. Notes join with `; ` and never repeat. Source `mcp`. A line already `ordered` or `delivered` is an `isError` result (`Line is ordered: <name>. Mark it delivered and put it away first.`) |
+| `shopping_list_mark` | `ids[]`, `status` (`ordered` or `delivered`), `url?` | The updated lines. `ordered` carries the Instacart checkout link as `url` and is allowed from `open`; `delivered` from `open` or `ordered`. It only records the state: the owner confirms put away, the restock of the pantry, in the app. Source `mcp` |
 | `shopping_list_clear` | `ids?` | `{ cleared }`; with no ids, clears lines marked bought |
-| `dinner_list` | `from?`, `to?` (YYYY-MM-DD, inclusive; default the seven days behind and ahead of today by the UTC clock) | `Dinner[]` in date order: `date, recipeId, title, servings, note, updatedAt` |
-| `dinner_set` | `date`, `recipeId?`, `servings?`, `note?` (a recipe or a note is required) | The `Dinner`; replaces the date. An unknown recipe id is an `isError` result |
+| `dinner_list` | `from?`, `to?` (YYYY-MM-DD, inclusive; default the seven days behind and ahead of today by the UTC clock) | `Dinner[]` in date order: `date, recipeId, title, servings, note, source, updatedAt` |
+| `dinner_set` | `date`, `recipeId?`, `servings?`, `note?` (a recipe or a note is required) | The `Dinner`, source `mcp`; replaces the date. An unknown recipe id is an `isError` result |
 | `dinner_clear` | `date` | `{ cleared }` |
 
 Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add` always mints; `pantry_adjust` accepts `clientId`). This is deliberate: the REST transport never mints ids, but a chat tool call is never queued or replayed. Quantities for quantity-tracked items in a count-family unit must be whole, so a fractional `delta` or `qty` comes back as an `isError` result. Typed service errors (not found, bad request, conflict) come back as `isError` results carrying the message. An adjustment to a removed item is refused with `Pantry item is removed: <name>. Restore it first (pantry_restore).` Any negative adjustment that lands an item at or below par adds its shopping line, whatever the reason.
@@ -39,6 +40,10 @@ Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add`
 
 - `cook_tonight({ mood? })`: one dish, tonight. Tells Claude to call `pantry_list`, `recipe_list` and `recipe_gaps`, never compute quantities, be honest about what to buy, and on a yes call `recipe_save` then `shopping_list_add`.
 - `plan_week({ nights? })`: dinners for the week with one combined shopping list, same rules, plus `dinner_list` for what is already set and `cook_log_list` to avoid repeats. On a yes, `dinner_set` once per date with the owner's own calendar dates, then `shopping_list_add` once.
+- `order_list({ retailer? })`: order what is on the list through Instacart. `shopping_list_get`, then build the cart with the owner's retailer, line names as the product query and line quantities as the cart quantity (count lines as they are; mass and volume lines as the number of packages when the note says "about" a package, otherwise one), one product per line. Show the cart and ask before anything is bought, never check out, then `shopping_list_mark` with status `ordered`, the ids that went in and the checkout link.
+- `plan_and_shop_week({ nights?, retailer? })`: `plan_week` then `order_list` in one go: `dinner_set` and `shopping_list_add` before the cart is built, then one short report of what was set, what was listed and the cart link.
+
+The four texts live in `src/core/prompts.ts` (`PROMPTS`, `promptText`); the server registers them from there and the app's handoff links use the same strings.
 
 ## Transport
 

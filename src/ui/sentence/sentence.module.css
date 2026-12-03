@@ -113,6 +113,14 @@
   max-width: 44ch;
 }
 .replyInline { color: var(--f-ink); }
+/* What Claude did since the last visit: one quiet line above the sentence. */
+.trace {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--f-ink3);
+  margin-bottom: clamp(14px, 2vh, 22px);
+}
 
 /* ---- the line ---- */
 .tell { margin-bottom: clamp(48px, 10vh, 96px); }

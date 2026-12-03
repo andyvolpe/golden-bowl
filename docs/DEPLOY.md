@@ -38,6 +38,24 @@ https://goldenbowlapp.netlify.app, first deployed 3 December 2026.
    and reserves `Authorization` for OAuth, which is why the server accepts both forms. Claude
    Code instead takes `claude mcp add --transport http golden-bowl <url> --header
    "Authorization: Bearer <token>"`. Done on 3 December 2026 (BOWL-12).
+8. **In Claude.** One Claude Project named Golden Bowl with the Golden Bowl connector and
+   the Instacart connector enabled. Its instructions, pasted as written:
+
+   > Use the Golden Bowl tools for every fact about the pantry, the recipes, the week and the
+   > list, and never estimate a quantity the app can compute. Confirm with me before any
+   > write, except inside the Sunday plan. When ordering, read the list with
+   > shopping_list_get, use each line's name and quantity as written, one product per line,
+   > show me the cart, and stop before checkout: I pay. After the cart is built, call
+   > shopping_list_mark with status ordered, the line ids and the checkout link. When I say
+   > the bags came, call shopping_list_mark with status delivered. I put the bags away in the
+   > app.
+
+   The four MCP prompts (Cook tonight, Plan the week, Order the list, Plan and shop for the
+   week) are the project's quick starts, the same text the app's handoff words send. Then a
+   scheduled task, every Sunday at 08:00, in that project, whose prompt is the "Plan and shop
+   for the week" prompt from `/mcp` (prompts/get `plan_and_shop_week`). The app shows what
+   the task did on Home when you next open it. Set up by the owner; nothing here is in the
+   repo.
 
 ## Every change
 
@@ -50,5 +68,5 @@ push, since the deploy does not run migrations.
 - Open the site on the phone, sign in, open a recipe, adjust a pantry item, see the ledger
   row under History.
 - `curl -s -X POST https://goldenbowlapp.netlify.app/mcp -H "Authorization: Bearer $MCP_TOKEN" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
-  lists sixteen tools. The Accept header must name both types or the transport answers
+  lists eighteen tools. The Accept header must name both types or the transport answers
   "Not Acceptable".

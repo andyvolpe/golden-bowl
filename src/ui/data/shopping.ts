@@ -9,6 +9,9 @@ export function announceShoppingChange() {
   window.dispatchEvent(new Event(EVENT))
 }
 
+/** Lines still to buy: open, not yet ordered. */
+export const isOpen = (l: ShoppingLine) => l.status === 'open'
+
 /** Open lines on the list, for the nav badge. Refreshes on announce and on route change. */
 export function useShoppingCount(dep?: unknown): number {
   const [count, setCount] = useState(0)
@@ -17,7 +20,7 @@ export function useShoppingCount(dep?: unknown): number {
     const load = () =>
       api.shopping
         .list()
-        .then((lines) => live && setCount(lines.filter((l) => !l.done).length))
+        .then((lines) => live && setCount(lines.filter(isOpen).length))
         .catch(() => {})
     load()
     window.addEventListener(EVENT, load)
@@ -37,7 +40,7 @@ export function useOpenLines(): ShoppingLine[] {
     const load = () =>
       api.shopping
         .list()
-        .then((xs) => live && setLines(xs.filter((l) => !l.done)))
+        .then((xs) => live && setLines(xs.filter(isOpen)))
         .catch(() => {})
     load()
     window.addEventListener(EVENT, load)
@@ -47,4 +50,31 @@ export function useOpenLines(): ShoppingLine[] {
     }
   }, [])
   return lines
+}
+
+/**
+ * Run `fn` when the owner comes back to the app: the tab was hidden and shows again, or the
+ * page is restored from the back-forward cache. Not on window focus: a focus fires on every
+ * press in some browsers, and a refetch in flight would then race the write the press made.
+ */
+export function useRefetchOnReturn(fn: () => void) {
+  useEffect(() => {
+    let hidden = document.visibilityState === 'hidden'
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hidden = true
+      else if (hidden) {
+        hidden = false
+        fn()
+      }
+    }
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) fn()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [fn])
 }

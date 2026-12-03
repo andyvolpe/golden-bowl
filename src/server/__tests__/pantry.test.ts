@@ -144,7 +144,7 @@ describe('pantry.adjust', () => {
     })
     const lines = await ctx.db.select().from(shoppingList)
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatchObject({ id: 'flour', autoAdded: true, pantryItemId: 'flour', done: false })
+    expect(lines[0]).toMatchObject({ id: 'flour', autoAdded: true, pantryItemId: 'flour', status: 'open' })
     expect(lines[0]!.note).toContain('Running low')
   })
 

@@ -67,8 +67,8 @@ why the list is already in buyable amounts (BOWL-17).
 
 **The three handoff words.** Each is a pressable word in the voice the UI already has, after
 the app's own actions, never before, and opens Claude (the app when installed, claude.ai
-otherwise) with the prompt text prefilled. Tonight: "Ask Claude what to make", shown when
-nothing is set and the readiest dinner is short, quieter in the hints line otherwise. Week:
+otherwise) with the prompt text prefilled. Tonight: "Ask Claude what to make", shown after
+the lead sentence on every visit (owner's decision, 3 December 2026). Week:
 "Ask Claude to plan the week" under the seven days. List: "Order with Instacart" under the
 open lines, hidden while a cart link is present. The exact link form that prefills a Claude
 chat is verified during the build; if none exists, the word copies the prompt and opens
@@ -132,7 +132,7 @@ its results as MCP writes with `source mcp`. If the owner stops the schedule, th
 words are the same loop on demand.
 
 The three earlier open questions are folded in as proposals the owner accepted with this
-shape on 3 December 2026, to be confirmed once more before the build: "Ask Claude what to
-make" shows when the readiest dinner is short and sits in the hints line otherwise; put away
-restocks the package when one is set, since that is what arrived; both the owner and Claude
-may mark delivered.
+shape on 3 December 2026, confirmed by the owner before the build on 3 December 2026 with one
+change: "Ask Claude what to make" shows always, not only when the readiest dinner is short;
+put away restocks the package when one is set, since that is what arrived; both the owner
+and Claude may mark delivered.

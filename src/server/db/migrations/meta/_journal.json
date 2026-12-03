@@ -22,6 +22,13 @@
       "when": 1796263546568,
       "tag": "0002_lumpy_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796339269732,
+      "tag": "0003_clean_ultron",
+      "breakpoints": true
     }
   ]
 }

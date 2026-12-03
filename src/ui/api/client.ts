@@ -11,6 +11,8 @@ import type {
   PantryCategory,
   PantryItem,
   PantryItemInput,
+  PutAwayBody,
+  PutAwayPlan,
   Recipe,
   RecipeCategory,
   RecipeInput,
@@ -163,7 +165,11 @@ export const api = {
     list: (opts: { since?: string; limit?: number } = {}) => call<CookLogEntry[]>('GET', `cooks${qs(opts)}`),
   },
   shopping: {
-    list: (opts: { includeDone?: boolean } = {}) => call<ShoppingLine[]>('GET', `shopping${qs(opts)}`),
+    list: (opts: { includeBought?: boolean } = {}) => call<ShoppingLine[]>('GET', `shopping${qs(opts)}`),
+    mark: (ids: string[], status: 'ordered' | 'delivered', url?: string) =>
+      call<ShoppingLine[]>('POST', 'shopping/mark', { ids, status, ...(url ? { url } : {}) }),
+    putAwayPlan: () => call<PutAwayPlan>('GET', 'shopping/put-away'),
+    putAway: (body: PutAwayBody) => call<{ adjustments: AdjustResult[]; lines: ShoppingLine[] }>('POST', 'shopping/put-away', body),
     add: (lines: ShoppingLineInput[]) => call<ShoppingLine[]>('POST', 'shopping', { lines }),
     bought: (lineId: string, opts: { restock?: boolean; clientId?: string } = {}) =>
       call<{ line: ShoppingLine; adjustment: AdjustResult | null }>(

@@ -319,6 +319,7 @@ export const Dinner = z.object({
   /** Null means the recipe's own servings. */
   servings: z.number().int().positive().nullable(),
   note: z.string().nullable(),
+  source: Source.default('ui'),
   updatedAt: z.string().optional(),
 })
 export type Dinner = z.infer<typeof Dinner>
@@ -335,6 +336,17 @@ export type DinnerInput = z.infer<typeof DinnerInput>
 
 // ---------------------------------------------------------------- shopping
 
+/**
+ * Shopping status: where a line is in the loop. open (to buy), ordered (a cart was built and
+ * paid for), delivered (the bags came, not yet put away), bought (put away, or ticked off).
+ */
+export const ShoppingStatus = z.enum(['open', 'ordered', 'delivered', 'bought'])
+export type ShoppingStatus = z.infer<typeof ShoppingStatus>
+
+/** Who made a shopping line change: ui, mcp, or seed. The same set as an adjustment's source. */
+export const ShoppingSource = Source
+export type ShoppingSource = Source
+
 /** Shopping line: "An entry on the shopping list, with an optional quantity and a free-text note." */
 export const ShoppingLine = z.object({
   id: z.string(),
@@ -343,9 +355,14 @@ export const ShoppingLine = z.object({
   unit: Unit.default(''),
   note: z.string().nullable(),
   pantryItemId: z.string().nullable(),
-  done: z.boolean().default(false),
+  status: ShoppingStatus.default('open'),
+  /** The Instacart checkout link, set when the line is marked ordered. */
+  orderUrl: z.string().nullable(),
+  orderedAt: z.string().optional(),
   autoAdded: z.boolean().default(false),
+  source: ShoppingSource.default('ui'),
   addedAt: z.string().optional(),
+  updatedAt: z.string().optional(),
 })
 export type ShoppingLine = z.infer<typeof ShoppingLine>
 
@@ -448,3 +465,68 @@ export const Shortfall = z.object({
   manual: z.boolean(),
 })
 export type Shortfall = z.infer<typeof Shortfall>
+
+/** Mark body: lines to ordered (with the cart link) or delivered. */
+export const ShoppingMarkBody = z.object({
+  ids: z.array(z.string()).min(1),
+  status: z.enum(['ordered', 'delivered']),
+  url: z.string().optional(),
+})
+export type ShoppingMarkBody = z.infer<typeof ShoppingMarkBody>
+
+// ---------------------------------------------------------------- put away
+
+/** One quantity line of a put away plan: what the owner confirms to restock. */
+export const PutAwayLine = z.object({
+  lineId: z.string(),
+  pantryItemId: z.string(),
+  name: z.string(),
+  /** The pantry item's unit. */
+  unit: z.string(),
+  /** Proposed restock in the item unit. Null when the owner must say how much. */
+  suggested: z.number().nullable(),
+  packages: z.number().nullable(),
+  checked: z.boolean(),
+  note: z.string().nullable(),
+})
+export type PutAwayLine = z.infer<typeof PutAwayLine>
+
+/** A level tracked item that returns to full on put away. */
+export const PutAwayLevelLine = z.object({
+  lineId: z.string(),
+  pantryItemId: z.string(),
+  name: z.string(),
+  currentLevel: Level,
+})
+export type PutAwayLevelLine = z.infer<typeof PutAwayLevelLine>
+
+/** Put away plan: the proposed restock for delivered lines, shown for confirmation. */
+export const PutAwayPlan = z.object({
+  lines: z.array(PutAwayLine),
+  levelLines: z.array(PutAwayLevelLine),
+  untracked: z.array(
+    z.object({ lineId: z.string(), name: z.string(), qty: z.number().nullable(), unit: z.string() }),
+  ),
+})
+export type PutAwayPlan = z.infer<typeof PutAwayPlan>
+
+/** Put away body: the lines the owner confirmed, and the level items to return to full. */
+export const PutAwayBody = z.object({
+  confirmed: z.array(
+    z.object({
+      lineId: z.string(),
+      pantryItemId: z.string(),
+      amount: z.number(),
+      clientId: z.string().min(1),
+    }),
+  ),
+  levels: z.array(
+    z.object({
+      lineId: z.string(),
+      pantryItemId: z.string(),
+      level: Level.default('full'),
+      clientId: z.string().min(1),
+    }),
+  ),
+})
+export type PutAwayBody = z.infer<typeof PutAwayBody>

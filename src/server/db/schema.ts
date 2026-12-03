@@ -128,9 +128,16 @@ export const shoppingList = pgTable('shopping_list', {
   unit: text('unit').notNull().default(''),
   note: text('note'),
   pantryItemId: text('pantry_item_id').references(() => pantryItems.id, { onDelete: 'set null' }),
-  done: boolean('done').notNull().default(false),
+  /** open, ordered, delivered or bought. Replaces the old done flag. */
+  status: text('status').notNull().default('open'),
+  /** The Instacart checkout link, set when the line is marked ordered. */
+  orderUrl: text('order_url'),
+  orderedAt: ts('ordered_at'),
   autoAdded: boolean('auto_added').notNull().default(false),
+  /** Who last wrote the line: ui, mcp or seed. */
+  source: text('source').notNull().default('ui'),
   addedAt: ts('added_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
 })
 
 /** Dinner: the recipe, or a note, set for one date. Keyed by the device's calendar date, stored as text. */
@@ -139,6 +146,8 @@ export const dinners = pgTable('dinners', {
   recipeId: text('recipe_id').references(() => recipes.id, { onDelete: 'set null' }),
   servings: integer('servings'),
   note: text('note'),
+  /** Who last set the dinner: ui, mcp or seed. */
+  source: text('source').notNull().default('ui'),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 })
 

@@ -138,4 +138,30 @@ describe('rest api', () => {
     expect(history[0]).toMatchObject({ reason: 'correction', unit: 'bag', source: 'ui' })
     expect(history[0].note).toMatch(/^unit changed from g to bag \(was /)
   })
+
+  it('marks lines ordered then delivered, proposes a put away plan, and confirms it', async () => {
+    await call('POST', 'pantry', { ...flour, id: 'rice', name: 'Rice', qty: 100, packageUnit: 'bag', packageContains: 500, clientId: cid() })
+    await call('POST', 'shopping', { lines: [{ name: 'Rice', pantryItemId: 'rice', qty: 1, unit: 'bag' }] })
+    expect((await call('POST', 'shopping/mark', { ids: [], status: 'ordered' })).status).toBe(400)
+    expect((await call('POST', 'shopping/mark', { ids: ['nope'], status: 'ordered' })).status).toBe(404)
+    const ordered = await (await call('POST', 'shopping/mark', { ids: ['rice'], status: 'ordered', url: 'https://cart.test/2' })).json()
+    expect(ordered[0]).toMatchObject({ status: 'ordered', orderUrl: 'https://cart.test/2', source: 'ui' })
+    expect((await call('POST', 'shopping', { lines: [{ name: 'Rice', pantryItemId: 'rice' }] })).status).toBe(409)
+    expect((await call('POST', 'shopping/mark', { ids: ['rice'], status: 'ordered' })).status).toBe(409)
+    await call('POST', 'shopping/mark', { ids: ['rice'], status: 'delivered' })
+    const plan = await (await call('GET', 'shopping/put-away')).json()
+    expect(plan.lines[0]).toMatchObject({ pantryItemId: 'rice', suggested: 500, packages: 1, unit: 'g', checked: true })
+    const done = await call('POST', 'shopping/put-away', {
+      confirmed: [{ lineId: 'rice', pantryItemId: 'rice', amount: 500, clientId: cid() }],
+      levels: [],
+    })
+    expect(done.status).toBe(200)
+    const body = await done.json()
+    expect(body.adjustments[0].adjustment).toMatchObject({ reason: 'restocked', delta: 500, source: 'ui' })
+    expect(body.lines[0].status).toBe('bought')
+    const open = await (await call('GET', 'shopping')).json()
+    const all = await (await call('GET', 'shopping?includeBought=1')).json()
+    expect(open.some((l: { id: string }) => l.id === 'rice')).toBe(false)
+    expect(all.some((l: { id: string }) => l.id === 'rice')).toBe(true)
+  })
 })

@@ -4,6 +4,8 @@ import {
   CalendarDate,
   DinnerInput,
   Level,
+  PROMPTS,
+  type PromptName,
   PantryCategory,
   PantryItem,
   Location,
@@ -14,6 +16,7 @@ import {
   ShoppingLineInput,
   TrackingMode,
   levelFromQty,
+  promptText,
   status,
 } from '../../src/core/index'
 import { NotFound, type Services } from '../../src/server/services/index'
@@ -81,13 +84,6 @@ const ShoppingLineArg = ShoppingLineInput.extend({
 const userMessage = (text: string) => ({
   messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }],
 })
-
-const SHARED_RULES = [
-  'Call pantry_list to see what is in stock, and recipe_list to see what the library already holds.',
-  'For every candidate recipe, call recipe_gaps to learn what is short. The app computes quantities, units and shortfalls. Never convert units, scale amounts or do arithmetic yourself, and never decide on your own what is missing.',
-  'Be honest about what must be bought. If recipe_gaps flags a row as manual, say so and ask the owner rather than guessing.',
-  'Bake by weight: any new baking recipe uses grams in the ingredient list and in the step text.',
-].join('\n')
 
 export function createMcpServer(services: Services): McpServer {
   const server = new McpServer({ name: 'golden-bowl', version: '1.0.0' })
@@ -171,10 +167,13 @@ export function createMcpServer(services: Services): McpServer {
   server.registerTool(
     'shopping_list_get',
     {
-      description: 'Get the open shopping list, each line with its id, name, optional quantity and unit, and a note saying why it is there.',
-      inputSchema: {},
+      description:
+        'Get the shopping list: every line not yet bought, each with its id, name, optional quantity and unit, a note saying why it is there, and a status of open, ordered or delivered. An ordered line carries the Instacart checkout link as orderUrl. Pass includeBought to see bought lines too.',
+      inputSchema: {
+        includeBought: z.boolean().optional().describe('Also list lines already bought and put away.'),
+      },
     },
-    guard(async () => services.shopping.get()),
+    guard(async (a: { includeBought?: boolean }) => services.shopping.get({ includeBought: a.includeBought })),
   )
 
   server.registerTool(
@@ -297,10 +296,26 @@ export function createMcpServer(services: Services): McpServer {
     'shopping_list_add',
     {
       description:
-        'Add lines to the shopping list, one line per pantry item. A line with pantryItemId takes the item name and merges into the line already linked to that item, else into the line with the same name. Quantities in the same unit add, or with replace true the larger wins. Quantity is optional, and the note says why it is needed; notes join without repeating.',
+        'Add lines to the shopping list, one line per pantry item. A line that is already ordered or delivered is refused: mark it delivered and the owner puts it away in the app first. A line with pantryItemId takes the item name and merges into the line already linked to that item, else into the line with the same name. Quantities in the same unit add, or with replace true the larger wins. Quantity is optional, and the note says why it is needed; notes join without repeating.',
       inputSchema: { items: z.array(ShoppingLineArg).min(1) },
     },
-    guard(async (a: { items: ShoppingLineInput[] }) => services.shopping.add(a.items)),
+    guard(async (a: { items: ShoppingLineInput[] }) => services.shopping.add(a.items, { source: 'mcp' })),
+  )
+
+  server.registerTool(
+    'shopping_list_mark',
+    {
+      description:
+        'Move shopping lines forward: ordered after the Instacart cart is built, with the checkout link as url, or delivered when the owner says the bags came. Ordered is allowed from open, delivered from open or ordered; anything else is refused. This only records the state: the owner confirms put away, the restock of the pantry, in the app. Never check out.',
+      inputSchema: {
+        ids: z.array(z.string()).min(1).describe('Line ids from shopping_list_get.'),
+        status: z.enum(['ordered', 'delivered']),
+        url: z.string().optional().describe('The Instacart checkout link, for ordered.'),
+      },
+    },
+    guard(async (a: { ids: string[]; status: 'ordered' | 'delivered'; url?: string }) =>
+      services.shopping.mark(a.ids, a.status, { url: a.url, source: 'mcp' }),
+    ),
   )
 
   server.registerTool(
@@ -348,7 +363,7 @@ export function createMcpServer(services: Services): McpServer {
       },
     },
     guard(async (a: { date: string; recipeId?: string; servings?: number; note?: string }) =>
-      services.dinners.set(DinnerInput.parse(a)),
+      services.dinners.set(DinnerInput.parse(a), { source: 'mcp' }),
     ),
   )
 
@@ -398,44 +413,20 @@ export function createMcpServer(services: Services): McpServer {
 
   // ------------------------------------------------------------------ prompts
 
-  server.registerPrompt(
-    'cook_tonight',
-    {
-      title: 'Cook tonight',
-      description: 'Pick one dish to cook tonight from what is in the pantry, honest about what to buy.',
-      argsSchema: { mood: z.string().optional().describe('Optional wish, such as "something quick".') },
-    },
-    ({ mood }) =>
-      userMessage(
-        [
-          'Help me choose one dish to cook tonight from what I have.',
-          mood ? `What I feel like: ${mood}.` : '',
-          SHARED_RULES,
-          'Propose one dish, either a library recipe or a new one, and say plainly what I would need to buy.',
-          'If I say yes to a new recipe, call recipe_save, then call shopping_list_add for the gaps.',
-        ]
-          .filter(Boolean)
-          .join('\n\n'),
-      ),
-  )
-
-  server.registerPrompt(
-    'plan_week',
-    {
-      title: 'Plan the week',
-      description: 'Plan dinners for the week from the pantry, with one combined shopping list.',
-      argsSchema: { nights: z.string().optional().describe('How many dinners to plan, default 5.') },
-    },
-    ({ nights }) =>
-      userMessage(
-        [
-          `Plan ${nights ?? '5'} dinners for this week from what I have.`,
-          SHARED_RULES,
-          'Also call dinner_list to see what is already set and cook_log_list so you do not repeat what I cooked recently. Check recipe_gaps for each candidate, then give me the dinners by date and one combined list of what must be bought.',
-          'If I say yes, call recipe_save for any new recipes, dinner_set once per date with my own calendar dates, and shopping_list_add once with the combined list.',
-        ].join('\n\n'),
-      ),
-  )
+  for (const name of Object.keys(PROMPTS) as PromptName[]) {
+    const p = PROMPTS[name]
+    server.registerPrompt(
+      name,
+      {
+        title: p.title,
+        description: p.description,
+        argsSchema: Object.fromEntries(
+          Object.entries(p.args).map(([k, desc]) => [k, z.string().optional().describe(desc)]),
+        ),
+      },
+      (args: Record<string, string | undefined>) => userMessage(promptText(name, args)),
+    )
+  }
 
   return server
 }

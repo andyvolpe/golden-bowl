@@ -116,6 +116,30 @@ _Avoid_: item, shopping item, reason (reason belongs to adjustments)
 A shortfall rounded up to something a shop sells: a whole count, whole packages when the item has a package, otherwise grams or millilitres at a buying step. The exact shortfall stays in the note. A shortfall the app cannot state (another family, no unit) is a line with no quantity and "check how much".
 _Avoid_: rounded quantity, purchase quantity
 
+**Line status**:
+Where a shopping line is in the loop: open (still to buy), ordered (Claude put it in an Instacart cart, the line carries the cart link), delivered (the bags came), bought (the owner ticked it, or put it away). Ordered and delivered lines stay on the list and cannot be added to again.
+_Avoid_: done, checked, state
+
+**Cart link**:
+The Instacart checkout link Claude stores when it marks lines ordered. The app shows it as "Cart ready, open it" and never builds or changes the cart itself.
+_Avoid_: order, basket
+
+**Put away**:
+The restock the app proposes when delivered lines exist: one line per linked pantry item, the package when the item has one, confirmed by the owner exactly as a withdrawal is. Confirming writes restocked adjustments and marks the lines bought. The mirror of the withdrawal plan.
+_Avoid_: restock (that is the adjustment reason), check in, receive
+
+**Source**:
+Who made a change: ui (the owner in the app), mcp (Claude over the connector), seed (the fixtures). Pantry adjustments, dinners and shopping lines all carry one.
+_Avoid_: actor, author, origin (origin belongs to recipes)
+
+**Trace**:
+The one line on Home that says what Claude did since the owner last looked, read from sources and times. Nothing when nothing changed.
+_Avoid_: activity feed, notifications, log
+
+**Handoff**:
+A pressable word that opens the owner's Claude with the request already written: ask what to make, plan the week, order with Instacart. The app's only mention of Claude or Instacart. A link, never a call.
+_Avoid_: integration, assistant, chat, AI
+
 ### Calendar
 
 **Dinner**:

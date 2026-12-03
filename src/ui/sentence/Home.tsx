@@ -2,7 +2,7 @@
  * The first page. One sentence says what you can cook; one line takes what happened; the
  * list, the pantry and the recipes follow as prose you can press.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { RecipeCategory, fmtAmt, isCount, readiness } from '@core/index'
@@ -14,37 +14,60 @@ import {
   announceDinnerChange,
   announceShoppingChange,
   clearCookSession,
+  dayWord,
+  isOpen,
   startCookSession,
   todayKey,
   useCookSession,
   useDinners,
   usePantry,
+  useRefetchOnReturn,
   useResource,
 } from '../data'
 import { cx } from '../lib/cx'
 import { CATEGORY_ORDER, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
 import { parseLine } from '../lib/parseLine'
-import { Confirm, Foot, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, useHashScroll, useHour, whenWord } from './shared'
+import { takeLastVisit, traceSentence } from '../lib/trace'
+import { Confirm, Foot, Handoff, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, useHashScroll, useHour, whenWord } from './shared'
 import { WEEK_DAYS, Week } from './Week'
 import styles from './sentence.module.css'
 
 const EXAMPLES = ['3 lemons', 'cooked the ragu', 'what is low', 'paprika']
+
+/** "celery, chicken thighs and 4 more" */
+function someNames(xs: ShoppingLine[]): string {
+  const names = xs.map((l) => l.name.toLowerCase())
+  return names.length > 3 ? `${list(names.slice(0, 2))} and ${names.length - 2} more` : list(names)
+}
 
 export function Home() {
   const { now, hour, field } = useHour()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const recipes = useResource(() => api.recipes.list({ readiness: true }), [])
-  const shopping = useResource(() => api.shopping.list({ includeDone: true }), [])
+  const shopping = useResource(() => api.shopping.list({ includeBought: true }), [])
   const { items, adjust, upsert, loading } = usePantry()
   const session = useCookSession()
   const today = todayKey()
-  const { dinners } = useDinners(today, addDays(today, WEEK_DAYS - 1))
+  const { dinners, refetch: refetchDinners } = useDinners(today, addDays(today, WEEK_DAYS - 1))
   const tonight = dinners?.find((d) => d.date === today) ?? null
   const [tonightGaps, setTonightGaps] = useState<Gap[] | null>(null)
   const [reply, setReply] = useState<ReactNode>(null)
   const [lines, setLines] = useState<ShoppingLine[]>([])
   const [abandoning, setAbandoning] = useState(false)
+  // The previous visit's time, taken once, so the trace line holds while the owner reads it.
+  const [since] = useState(() => takeLastVisit())
+  const trace = traceSentence(dinners ?? [], lines, since, (d) => dayWord(d, today))
+  // Claude's Sunday plan or cart should show without a reload when the owner comes back.
+  const refetchShopping = shopping.refetch
+  const refetchRecipes = recipes.refetch
+  useRefetchOnReturn(
+    useCallback(() => {
+      refetchShopping()
+      refetchDinners()
+      refetchRecipes()
+    }, [refetchShopping, refetchDinners, refetchRecipes]),
+  )
   // Removed items are fetched only when asked for; null means not shown.
   const [removed, setRemoved] = useState<PantryItem[] | null>(null)
   async function showRemoved() {
@@ -111,7 +134,11 @@ export function Home() {
   const first = planned ?? (noteOnly ? undefined : dinnersRanked[0])
   const firstState = first ? readiness((planned && tonightGaps) || first.gaps || []) : null
   const others = dinnersRanked.filter((r) => r.id !== first?.id).slice(0, 2)
-  const open = lines.filter((l) => !l.done)
+  const open = lines.filter(isOpen)
+  const ordered = lines.filter((l) => l.status === 'ordered')
+  const delivered = lines.filter((l) => l.status === 'delivered')
+  const bought = lines.filter((l) => l.status === 'bought')
+  const cartUrl = ordered.find((l) => l.orderUrl)?.orderUrl ?? null
 
   const start = (r: RecipeSummary) => {
     startCookSession(r.id, r.id === planned?.id && plannedServings ? plannedServings : r.servings)
@@ -135,10 +162,20 @@ export function Home() {
     })
   }
 
-  async function bought(line: ShoppingLine) {
+  async function boughtOne(line: ShoppingLine) {
     const res = await api.shopping.bought(line.id, { restock: false })
     setLines((cur) => cur.map((l) => (l.id === line.id ? res.line : l)))
     announceShoppingChange()
+  }
+  async function markDelivered() {
+    try {
+      const updated = await api.shopping.mark(ordered.map((l) => l.id), 'delivered')
+      const byId = new Map(updated.map((l) => [l.id, l]))
+      setLines((cur) => cur.map((l) => byId.get(l.id) ?? l))
+      announceShoppingChange()
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
   }
 
   /* ---- the one input. Deterministic: the app parses, it does not guess. ---- */
@@ -246,6 +283,7 @@ export function Home() {
       <Head now={now} />
 
       <section id="tonight" className={styles.lead} aria-live="polite">
+        {trace ? <p className={styles.trace}>{trace}</p> : null}
         {session ? (
           <>
             <p className={styles.sentence}>
@@ -356,6 +394,11 @@ export function Home() {
             </Word>
           </p>
         ) : null}
+        {!session ? (
+          <p className={styles.hints}>
+            <Handoff prompt="cook_tonight">Ask Claude what to make</Handoff>
+          </p>
+        ) : null}
       </section>
 
       <Tell key={tellStart} onTell={tell} reply={reply} suggest={suggestions} examples={EXAMPLES} initial={tellStart} />
@@ -371,7 +414,7 @@ export function Home() {
             {open.map((l, k) => (
               <span key={l.id} className={styles.inline}>
                 {k > 0 ? <span className={styles.dot}> · </span> : null}
-                <button type="button" className={styles.item} onClick={() => void bought(l)} aria-label={`Bought ${l.name}`}>
+                <button type="button" className={styles.item} onClick={() => void boughtOne(l)} aria-label={`Bought ${l.name}`}>
                   <span className={styles.box} aria-hidden="true" />
                   {l.qty !== null ? <span className={styles.qty}>{fmtAmt(l.qty, l.unit)} </span> : null}
                   {l.qty !== null && l.pantryItemId ? l.name.toLowerCase() : l.name}
@@ -381,13 +424,37 @@ export function Home() {
             ))}
           </p>
         )}
-        {lines.some((l) => l.done) ? (
+        {open.length > 0 && !cartUrl ? (
+          <p className={styles.hints}>
+            <Handoff prompt="order_list">Order with Instacart</Handoff>
+          </p>
+        ) : null}
+        {ordered.length > 0 ? (
           <p className={styles.runQuiet}>
-            Bought: {list(lines.filter((l) => l.done).map((l) => l.name.toLowerCase()))}.{' '}
+            Ordered: {someNames(ordered)}.{' '}
+            {cartUrl ? (
+              <>
+                <a href={cartUrl} target="_blank" rel="noopener" className={styles.word}>
+                  Cart ready, open it
+                </a>
+                .{' '}
+              </>
+            ) : null}
+            <Word onClick={() => void markDelivered()}>Delivered?</Word>
+          </p>
+        ) : null}
+        {delivered.length > 0 ? (
+          <p className={styles.runQuiet}>
+            Delivered: {someNames(delivered)}. <Word to="/list/put-away">Put away</Word>
+          </p>
+        ) : null}
+        {bought.length > 0 ? (
+          <p className={styles.runQuiet}>
+            Bought: {list(bought.map((l) => l.name.toLowerCase()))}.{' '}
             <Word
               onClick={() => {
                 void api.shopping.clear().then(() => {
-                  setLines((cur) => cur.filter((l) => !l.done))
+                  setLines((cur) => cur.filter((l) => l.status !== 'bought'))
                   announceShoppingChange()
                 })
               }}
@@ -412,7 +479,7 @@ export function Home() {
             <p key={c} className={styles.run}>
               <span className={styles.runHead}>{words(c)}</span>
               {xs.map((i, k) => (
-                <HouseItem key={i.id} item={i} first={k === 0} adjust={adjust} onList={lines.some((l) => l.pantryItemId === i.id && !l.done)} putOnList={putOnList} />
+                <HouseItem key={i.id} item={i} first={k === 0} adjust={adjust} onList={lines.some((l) => l.pantryItemId === i.id && isOpen(l))} putOnList={putOnList} />
               ))}
             </p>
           )

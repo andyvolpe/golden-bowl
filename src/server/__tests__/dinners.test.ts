@@ -63,4 +63,11 @@ describe('dinners', () => {
     await ctx.services.recipes.delete('toast')
     expect(await ctx.services.dinners.get('2026-12-05')).toMatchObject({ recipeId: null, title: null, note: 'with soup' })
   })
+
+  it('records the source by path and replaces it on a reset', async () => {
+    expect((await ctx.services.dinners.set({ date: '2026-12-05', note: 'out' })).source).toBe('ui')
+    expect((await ctx.services.dinners.set({ date: '2026-12-05', note: 'out' }, { source: 'mcp' })).source).toBe('mcp')
+    expect((await ctx.services.dinners.get('2026-12-05'))!.source).toBe('mcp')
+    expect((await ctx.services.dinners.set({ date: '2026-12-06', recipeId: 'toast' }, { source: 'seed' })).source).toBe('seed')
+  })
 })

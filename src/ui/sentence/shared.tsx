@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { Gap } from '@core/index'
+import { promptText } from '@core/index'
+import type { Gap, PromptName } from '@core/index'
+import { claudeLink } from '../lib/claude'
 import { useOnline, usePantry, useSessionUnverified, useWaitingCount } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
@@ -114,6 +116,25 @@ function SyncWord() {
 }
 
 /** A pressable word. Underlined in the accent, with a 44px target the eye never sees. */
+/**
+ * A handoff: a real link to the owner's Claude with the request written (ADR 0001: a link,
+ * never a call). A link, not a script, so a popup blocker lets it through and a long press on
+ * the phone offers the usual choices. The text is also copied, for a client that ignores `q`.
+ */
+export function Handoff({ prompt, children, className }: { prompt: PromptName; children: ReactNode; className?: string }) {
+  return (
+    <a
+      href={claudeLink(prompt)}
+      target="_blank"
+      rel="noopener"
+      className={cx(styles.word, className)}
+      onClick={() => void navigator.clipboard?.writeText(promptText(prompt)).catch(() => {})}
+    >
+      {children}
+    </a>
+  )
+}
+
 export function Word({
   onClick,
   to,

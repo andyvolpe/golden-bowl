@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, lte } from 'drizzle-orm'
-import { CalendarDate, type Dinner, DinnerInput } from '@core/index'
+import { CalendarDate, type Dinner, DinnerInput, type Source } from '@core/index'
 import type { Db } from '../db/client'
 import { dinners, recipes } from '../db/schema'
 import { BadRequest, NotFound } from './errors'
@@ -13,6 +13,7 @@ const toDinner = (r: Row): Dinner => ({
   title: r.title,
   servings: r.dinner.servings,
   note: r.dinner.note,
+  source: r.dinner.source as Source,
   updatedAt: iso(r.dinner.updatedAt),
 })
 
@@ -42,7 +43,7 @@ export function createDinnersService(db: Db) {
     },
 
     /** Set the dinner for a date, replacing whatever was there. A recipe id must exist. */
-    async set(input: DinnerInput): Promise<Dinner> {
+    async set(input: DinnerInput, opts: { source?: Source } = {}): Promise<Dinner> {
       const parsed = DinnerInput.parse(input)
       const recipeId = parsed.recipeId ?? null
       if (recipeId) {
@@ -54,6 +55,7 @@ export function createDinnersService(db: Db) {
         recipeId,
         servings: recipeId ? (parsed.servings ?? null) : null,
         note: parsed.note ?? null,
+        source: opts.source ?? 'ui',
         updatedAt: new Date(),
       }
       await db.insert(dinners).values(values).onConflictDoUpdate({ target: dinners.date, set: values })

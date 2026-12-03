@@ -8,9 +8,11 @@ import {
   PantryItemInput,
   PantryItemPatch,
   PantryUnitChange,
+  PutAwayBody,
   RecipeCategory,
   RecipeInput,
   ShoppingLineInput,
+  ShoppingMarkBody,
   TrackingMode,
 } from '@core/index'
 import type { Db } from '@server/db/client'
@@ -181,15 +183,24 @@ async function route(
   // ---- shopping
   if (a === 'shopping') {
     if (n === 1 && m === 'GET') {
-      return json(await s.shopping.get({ includeDone: query(url, 'includeDone', flag) }))
+      return json(await s.shopping.get({ includeBought: query(url, 'includeBought', flag) }))
     }
     if (n === 1 && m === 'POST') {
       const { lines } = await parseJson(req, ShoppingAddBody)
-      return json(await s.shopping.add(lines), 201)
+      return json(await s.shopping.add(lines, { source: 'ui' }), 201)
     }
     if (n === 2 && b === 'clear' && m === 'POST') {
       const { ids } = await parseJson(req, ClearBody)
       return json({ removed: await s.shopping.clear(ids) })
+    }
+    if (n === 2 && b === 'mark' && m === 'POST') {
+      const { ids, status, url: link } = await parseJson(req, ShoppingMarkBody)
+      return json(await s.shopping.mark(ids, status, { url: link, source: 'ui' }))
+    }
+    if (n === 2 && b === 'put-away' && m === 'GET') return json(await s.shopping.putAwayPlan())
+    if (n === 2 && b === 'put-away' && m === 'POST') {
+      const body = await parseJson(req, PutAwayBody)
+      return json(await s.shopping.putAway({ ...body, source: 'ui' }))
     }
     if (n === 3 && b && c === 'bought' && m === 'POST') {
       return json(await s.shopping.markBought(b, await parseJson(req, BoughtBody)))
@@ -210,7 +221,7 @@ async function route(
     }
     if (n === 2 && b && m === 'PUT') {
       const body = await parseJson(req, DinnerPutBody)
-      return json(await s.dinners.set(DinnerInput.parse({ ...body, date: b })))
+      return json(await s.dinners.set(DinnerInput.parse({ ...body, date: b }), { source: 'ui' }))
     }
     if (n === 2 && b && m === 'DELETE') {
       return json({ ok: true, cleared: await s.dinners.clear(b) })

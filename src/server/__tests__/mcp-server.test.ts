@@ -48,13 +48,13 @@ const bakingRecipe = {
 }
 
 describe('mcp server', () => {
-  it('lists all 17 tools', async () => {
+  it('lists all 18 tools', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'pantry_list', 'pantry_history', 'recipe_list', 'recipe_get', 'recipe_gaps',
         'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive', 'pantry_restore',
-        'recipe_save', 'shopping_list_add', 'shopping_list_clear',
+        'recipe_save', 'shopping_list_add', 'shopping_list_clear', 'shopping_list_mark',
         'dinner_list', 'dinner_set', 'dinner_clear',
       ].sort(),
     )
@@ -169,6 +169,35 @@ describe('mcp server', () => {
   })
 })
 
+describe('mcp shopping loop', () => {
+  it('lists four prompts and serves order_list that never checks out', async () => {
+    const { prompts } = await client.listPrompts()
+    expect(prompts.map((p) => p.name).sort()).toEqual(['cook_tonight', 'order_list', 'plan_and_shop_week', 'plan_week'])
+    const p = await client.getPrompt({ name: 'order_list', arguments: { retailer: 'Costco' } })
+    const text = (p.messages[0]!.content as { text: string }).text
+    expect(text).toContain('shopping_list_mark')
+    expect(text).toContain('Costco')
+  })
+
+  it('marks lines ordered with the link, records source mcp, and refuses an add to an ordered line', async () => {
+    await call('shopping_list_add', { items: [{ name: 'Celery', qty: 2 }] })
+    const marked = await call('shopping_list_mark', { ids: ['celery'], status: 'ordered', url: 'https://cart.test/1' })
+    expect(marked.json[0]).toMatchObject({ status: 'ordered', orderUrl: 'https://cart.test/1', source: 'mcp' })
+    expect(marked.json[0].orderedAt).toBeTruthy()
+    const again = await call('shopping_list_add', { items: [{ name: 'Celery', qty: 1 }] })
+    expect(again.isError).toBe(true)
+    expect(again.text).toContain('Line is ordered: Celery')
+    expect((await call('shopping_list_get')).json).toHaveLength(1)
+    await call('shopping_list_mark', { ids: ['celery'], status: 'delivered' })
+    expect((await call('shopping_list_get')).json[0].status).toBe('delivered')
+  })
+
+  it('sets dinners with source mcp', async () => {
+    const d = await call('dinner_set', { date: '2026-12-05', note: 'out' })
+    expect(d.json.source).toBe('mcp')
+  })
+})
+
 describe('mcp handler auth', () => {
   it('answers GET and DELETE with 405 before the bearer check', async () => {
     const handler = createHandler({ services: ctx.services, token: 'secret' })
@@ -203,7 +232,7 @@ describe('mcp handler auth', () => {
       }),
     )
     expect(ok.status).toBe(200)
-    expect((await ok.json()).result.tools).toHaveLength(17)
+    expect((await ok.json()).result.tools).toHaveLength(18)
     const bad = await handler(new Request('http://x/mcp', { method: 'POST', headers: { 'x-api-key': 'Bearer secret' }, body }))
     expect(bad.status).toBe(401)
   })
@@ -219,7 +248,7 @@ describe('mcp handler auth', () => {
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('application/json')
-    expect((await res.json()).result.tools).toHaveLength(17)
+    expect((await res.json()).result.tools).toHaveLength(18)
   })
 
   it('sets, lists and clears a dinner, refusing an unknown recipe', async () => {

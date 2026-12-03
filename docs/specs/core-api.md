@@ -50,6 +50,26 @@ The count family (`UNIT_FAMILIES.count` in `types.ts`) is what a cook counts: th
   under 500 and 100 at or above; `ml` to 100 under 1000 and 250 at or above; note null in those
   cases. Any other unit passes through unchanged. Float dust under 1e-9 is not a fraction.
 
+- `putAwayPlan(lines: ShoppingLine[], items: PantryItem[]): PutAwayPlan`
+  The proposed restock for delivered lines. A line with no pantry item, or whose item is archived
+  or missing, goes to `untracked`; a level tracked item to `levelLines` (to return to full);
+  anything else to `lines`, one per pantry item, in the item's unit. With a package set the
+  package is what arrived: a line in the package unit puts away `qty` packages (1 when null), a
+  line in the item unit puts away `ceil(qty / contains)` packages, both with note
+  `2 packs of 200 g`; any other unit or a null qty gives `suggested: null`, `packages: null`,
+  `checked: false`, note `check how much`. With no package, a line in the item unit gives
+  `suggested = qty`, checked; null qty or another unit asks. Counts are whole. Two lines for one
+  item sum when both are known, else ask. Never converts across families.
+
+## prompts.ts
+
+- `PromptName = 'cook_tonight' | 'plan_week' | 'order_list' | 'plan_and_shop_week'`
+- `SHARED_RULES: string`
+- `PROMPTS: Record<PromptName, { title, description, args: Record<string, string>, text(args): string }>`
+  The four prompts the owner's Claude is given. The MCP server registers them from this table and
+  the app builds its handoff links from the same text.
+- `promptText(name: PromptName, args?: Record<string, string | undefined>): string`
+
 ## scaling.ts
 
 - `scaleRecipe(recipe: Recipe, servings: number): Recipe`
@@ -143,6 +163,14 @@ The count family (`UNIT_FAMILIES.count` in `types.ts`) is what a cook counts: th
   and package (both were in the old unit) and writes one `correction`.
 - `ShoppingLineInput` carries `replace?: boolean`: a computed need replaces itself. When the open
   line's unit matches, qty becomes the larger of the two rather than the sum.
+
+- `ShoppingStatus = 'open' | 'ordered' | 'delivered' | 'bought'` and `ShoppingSource` (the adjustment `Source`).
+  `ShoppingLine` drops `done` and gains `status`, `orderUrl`, `orderedAt?`, `updatedAt?` and `source`;
+  `Dinner` gains `source`.
+- `PutAwayLine`, `PutAwayLevelLine`, `PutAwayPlan`: the shapes `putAwayPlan` returns.
+- `ShoppingMarkBody = { ids, status: 'ordered' | 'delivered', url? }` and
+  `PutAwayBody = { confirmed: { lineId, pantryItemId, amount, clientId }[], levels: { lineId, pantryItemId, level, clientId }[] }`:
+  the REST bodies.
 
 ## index.ts
 

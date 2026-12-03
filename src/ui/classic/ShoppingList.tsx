@@ -39,7 +39,7 @@ export function ShoppingList() {
   const toast = useToast()
   const navigate = useNavigate()
   const { items, upsert } = usePantry()
-  const resource = useResource(() => api.shopping.list({ includeDone: true }), [])
+  const resource = useResource(() => api.shopping.list({ includeBought: true }), [])
   const [lines, setLines] = useState<ShoppingLine[]>([])
   const [text, setText] = useState('')
   const [putAway, setPutAway] = useState<ReadonlySet<string>>(new Set())
@@ -67,7 +67,7 @@ export function ShoppingList() {
   }
 
   function toggle(line: ShoppingLine) {
-    if (line.done) return
+    if (line.status === 'bought') return
     void commit(line, false)
   }
 
@@ -92,7 +92,7 @@ export function ShoppingList() {
   async function clearBought() {
     try {
       await api.shopping.clear()
-      setLines((cur) => cur.filter((l) => !l.done))
+      setLines((cur) => cur.filter((l) => l.status !== 'bought'))
       announceShoppingChange()
     } catch (e) {
       toast(errorMessage(e), 'clay')
@@ -110,7 +110,7 @@ export function ShoppingList() {
   }
 
   async function copyText() {
-    const open = lines.filter((l) => !l.done)
+    const open = lines.filter((l) => l.status !== 'bought')
     const out = open.map((l) => (l.qty !== null ? `${fmtQty(l.qty, l.unit)} ${l.name}` : l.name)).join('\n')
     try {
       await navigator.clipboard.writeText(out)
@@ -126,8 +126,8 @@ export function ShoppingList() {
     return item !== undefined && (item.trackingMode === 'level' || (item.packageContains !== null && item.packageContains > 0))
   }
 
-  const open = lines.filter((l) => !l.done)
-  const bought = lines.filter((l) => l.done)
+  const open = lines.filter((l) => l.status !== 'bought')
+  const bought = lines.filter((l) => l.status === 'bought')
   const groups = groupLines(open)
   const lede = open.length === 0 ? 'Nothing to buy.' : `${open.length} ${open.length === 1 ? 'item' : 'items'} to buy.`
 

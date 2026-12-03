@@ -12,7 +12,7 @@ import type { RecipeSummary } from '../api/client'
 import { addDays, announceDinnerChange, announceShoppingChange, dateKey, dayWord, pastDayWord, usePantry } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
-import { Word, list, rlink, shortFlag } from './shared'
+import { Handoff, Word, list, rlink, shortFlag } from './shared'
 import styles from './sentence.module.css'
 
 export const WEEK_DAYS = 7
@@ -222,6 +222,9 @@ export function Week({
         <p className={cx(styles.runQuiet, styles.replyInline)}>{reply}</p>
       ) : null}
 
+      <p className={styles.hints}>
+        <Handoff prompt="plan_week">Ask Claude to plan the week</Handoff>
+      </p>
       <p className={styles.runQuiet}>
         {earlier ? <Word onClick={() => setEarlier(false)}>Earlier, fold</Word> : <Word onClick={() => setEarlier(true)}>Earlier</Word>}
       </p>

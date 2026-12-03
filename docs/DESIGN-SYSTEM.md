@@ -137,9 +137,20 @@ the acts line under it: the three readiest dinners as words, "leftovers of X" (X
 night before's dinner or the latest cook), a short input for a recipe or a note such as "out",
 and Clear. A leftovers day offers "open X" so the recipe is a press away. Under the week, one sentence on what the week is short with
 "Add missing for the week to list", and a quiet "Earlier" that unfolds the seven days behind
-from the cook log. Then List, Pantry, Recipes as prose. A list line reads amount first
-when it links to a pantry item ("2 tomatoes", "3 packs chicken thighs, about 3.5 kg"),
-one line per item. The pantry ends with "Show removed", which lists removed items with
+from the cook log, then the quiet handoff "Ask Claude to plan the week". Then List, Pantry,
+Recipes as prose. A list line reads amount first when it links to a pantry item ("2 tomatoes",
+"3 packs chicken thighs, about 3.5 kg"), one line per item. Under the open lines the handoff
+"Order with Instacart", hidden once a cart link exists. Ordered lines gather in "Ordered:
+celery, chicken thighs and 4 more. Cart ready, open it. Delivered?", delivered lines in
+"Delivered: … Put away". The lead section ends with "Ask Claude what to make" on every
+visit, and opens with the trace line when Claude changed something since the last visit:
+"Claude set Thursday and Friday and added six lines to the list."
+
+**Put away** (`/list/put-away`). The mirror of the withdrawal. The sentence is "The bags are
+in." Under it the proposal: Into the pantry, one line per delivered item with a tick and an
+amount in the item's unit (the package when there is one, "check how much" when the app
+cannot say); Back to full for level tracked items; Not tracked for lines with no item. "Put
+away n" confirms, "Not yet" goes back. Nothing changes until the owner confirms. The pantry ends with "Show removed", which lists removed items with
 "● removed" and a Restore word each. The foot reads Tonight · Week ·
 List n · Pantry n · Recipes and underlines the part on screen.
 
@@ -195,6 +206,11 @@ and every line is a full width target.
 A pantry item pressed in the pantry opens `.acts` under it: a line of words bordered on
 the left by the accent (used 1 · added 1 · all gone · add to list · details · close). A
 list line pressed is bought; bought lines gather in "Bought: …" with Clear.
+
+**Handoff words** are the only place the interface names Claude or Instacart. They are
+`.hints` words after the app's own actions, never before them, and each opens Claude in a new
+tab with the request already written (and copied to the clipboard, in case the client ignores
+the link's text). The app never calls Claude or Instacart.
 
 Flags are words: "0 cloves, out", "1 bunch, low", "3 ingredients short", "unsure". The
 accent colours the flagged item, and the word says why. A count of what is short always
