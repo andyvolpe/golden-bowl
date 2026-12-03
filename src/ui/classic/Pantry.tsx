@@ -266,7 +266,7 @@ function PantryRow({ item, adjust }: { item: PantryItem; adjust: (id: string, re
   const step = stepFor(item)
   return (
     <Row className={cx(styles.row, st !== 'have' && styles.rowFlag)}>
-      <RowLink to={`/pantry/${encodeURIComponent(item.id)}`} className={styles.name}>
+      <RowLink to={`/classic/pantry/${encodeURIComponent(item.id)}`} className={styles.name}>
         {item.name}
       </RowLink>
       <StatusMarker status={st} className={styles.status} />

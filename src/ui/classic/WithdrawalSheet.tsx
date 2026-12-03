@@ -79,7 +79,7 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
     // not wipe a cook in progress for something else.
     if (readCookSession()?.recipeId === recipeId) clearCookSession()
     if (readTonight() === recipeId) setTonight(null)
-    navigate(`/recipes/${encodeURIComponent(recipeId)}`, { replace: true })
+    navigate(`/classic/recipes/${encodeURIComponent(recipeId)}`, { replace: true })
   }
 
   /** One call for both Withdraw and Skip. Skip sends no lines, so the cook still reaches the log. */
@@ -120,7 +120,7 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
 
   function track(name: string) {
     toast(`Add ${name} to the pantry. Your cook is kept.`)
-    navigate('/pantry', { state: { addItemName: name } })
+    navigate('/classic/pantry', { state: { addItemName: name } })
   }
 
   return (

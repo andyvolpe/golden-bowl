@@ -1,0 +1,364 @@
+/**
+ * One pantry item. A sentence says how it stands; one line takes a number or a level; the
+ * settings are words you press to change; the history is a list of lines you can undo.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { PantryCategory, fmtAmt, fmtQty, isCount, levelFromQty, pluralUnit, roundUnit } from '@core/index'
+import type { Adjustment, Level, Location, PantryItem } from '@core/index'
+import { api, newClientId } from '../api/client'
+import type { PantryPatch } from '../api/client'
+import { announceShoppingChange, submitAdjustment, useAckCount, usePantry, useResource } from '../data'
+import { useQueue } from '../data/queue'
+import { cx } from '../lib/cx'
+import { LOCATIONS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
+import { relativeTime } from '../lib/time'
+import { Confirm, Editable, Foot, Head, Layer, Tell, Word, useHour } from './shared'
+import styles from './sentence.module.css'
+
+const LEVELS: Level[] = ['full', 'half', 'low', 'out']
+const SOURCE_WORD = { ui: 'in the app', mcp: 'by Claude', seed: 'seeded' } as const
+const MINUS = '−'
+
+export function Item() {
+  const { id = '' } = useParams()
+  const { now, field } = useHour()
+  const navigate = useNavigate()
+  const { items, loading, adjust, upsert, remove } = usePantry()
+  const item = items.find((i) => i.id === id)
+  const history = useResource(() => api.pantry.history(id), [id])
+  const queue = useQueue()
+  const [reply, setReply] = useState<ReactNode>(null)
+  const [archiving, setArchiving] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  // History only changes once the queue is acked, so refetch then, not on the tap.
+  const acks = useAckCount()
+  const seenAcks = useRef(acks)
+  const refetchHistory = history.refetch
+  useEffect(() => {
+    if (acks === seenAcks.current) return
+    seenAcks.current = acks
+    refetchHistory()
+  }, [acks, refetchHistory])
+
+  const settled = !queue.entries.some((e) => e.input.pantryItemId === id && (e.state === 'pending' || e.state === 'sent'))
+  const levelAfter = useMemo(() => {
+    const m = new Map<number, Level>()
+    if (!item || item.trackingMode !== 'level' || !settled) return m
+    let qty = item.qty
+    for (const row of history.data ?? []) {
+      m.set(row.id, levelFromQty(qty))
+      qty -= row.delta
+    }
+    return m
+  }, [item, settled, history.data])
+
+  if (!item) {
+    return (
+      <Layer field={field}>
+        <Head now={now} right={<Word to="/">Home</Word>} />
+        {loading ? null : (
+          <>
+            <p className={styles.sentence}>Item not found.</p>
+            <p className={styles.actions}>
+              <Word to="/#pantry">Pantry</Word>
+            </p>
+          </>
+        )}
+      </Layer>
+    )
+  }
+
+  const st = itemStatus(item)
+  const isLevel = item.trackingMode === 'level'
+  const step = stepFor(item)
+  const standing = st === 'out' ? 'Out.' : st === 'low' ? 'Running low.' : 'In stock.'
+  const pkgSize = item.packageContains !== null && item.packageContains > 0 ? item.packageContains : null
+  const unitWord = item.unit ? (isCount(item.unit) ? pluralUnit(item.unit, 2) : item.unit) : 'whole ones'
+
+  async function patch(p: Omit<PantryPatch, 'clientId'>) {
+    try {
+      const updated = await api.pantry.update(item!.id, { ...p, clientId: newClientId() })
+      upsert(updated)
+      setReply(null)
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+  }
+
+  /** The line takes a level word, a bare number to set, or "+3" / "-3" to move by. */
+  async function tell(text: string) {
+    const t = text.trim().toLowerCase()
+    if (isLevel) {
+      const lv = LEVELS.find((l) => l === t)
+      if (!lv) {
+        setReply(<>Say full, half, low or out.</>)
+        return
+      }
+      await adjust(item!.id, { level: lv, reason: 'correction' })
+      setReply(<>Noted, {lv}.</>)
+      return
+    }
+    const m = /^([+-]?)\s*(\d+(?:\.\d+)?)\s*([a-z ]*)$/.exec(t)
+    if (!m) {
+      setReply(<>Give me a number, such as 6, +2 or {MINUS}1.</>)
+      return
+    }
+    const n = Number(m[2])
+    if (isCount(item!.unit) && !Number.isInteger(n)) {
+      setReply(<>Whole numbers for {item!.unit || item!.name.toLowerCase()}.</>)
+      return
+    }
+    if (m[1] === '+') {
+      await adjust(item!.id, { delta: n, reason: 'restocked' })
+      setReply(<>Added {fmtQty(n, item!.unit)}.</>)
+    } else if (m[1] === '-') {
+      await adjust(item!.id, { delta: -Math.min(n, item!.qty), reason: 'used' })
+      setReply(<>Took {fmtQty(Math.min(n, item!.qty), item!.unit)}.</>)
+    } else {
+      await adjust(item!.id, { qty: n, reason: 'correction' })
+      setReply(<>Set to {fmtQty(n, item!.unit)}.</>)
+    }
+  }
+
+  async function archive() {
+    setBusy(true)
+    try {
+      await api.pantry.archive(item!.id)
+      remove(item!.id)
+      navigate('/#pantry', { replace: true })
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+      setBusy(false)
+      setArchiving(false)
+    }
+  }
+
+  async function putOnList() {
+    await api.shopping.add([{ name: item!.name, qty: null, pantryItemId: item!.id, note: 'From the pantry' }])
+    announceShoppingChange()
+    setReply(<>On the list.</>)
+  }
+
+  const restocks =
+    pkgSize === null || isLevel
+      ? []
+      : [
+          { word: 'Added a package', of: 1 },
+          { word: 'Added half a package', of: 0.5 },
+        ]
+          .map((r) => ({ ...r, delta: roundUnit(pkgSize * r.of, item.unit), raw: pkgSize * r.of }))
+          .filter((r) => r.delta > 0 && (!isCount(item.unit) || Number.isInteger(r.raw)))
+
+  return (
+    <Layer field={field}>
+      <Head now={now} right={<Word to="/#pantry">Pantry</Word>} />
+
+      <section className={styles.lead}>
+        <p className={styles.eyebrow}>
+          {words(item.category)} · in the {item.location}
+        </p>
+        <h1 className={styles.sentence}>
+          <em>{item.name}</em>
+          {isLevel ? `, ${quantityText(item)}.` : `, ${quantityText(item)}.`}
+        </h1>
+        <p className={styles.aside}>
+          {standing}
+          {!isLevel && item.par > 0 ? ` Low at ${fmtQty(item.par, item.unit)}.` : ''}
+          {!isLevel && item.par === 0 ? ' No par set, so it never counts as low.' : ''}
+        </p>
+        <p className={styles.actions}>
+          {isLevel ? (
+            LEVELS.map((lv, i) => (
+              <span key={lv}>
+                {i > 0 ? <span className={styles.sep}> · </span> : null}
+                <Word className={cx(levelFromQty(item.qty) === lv && styles.chosen)} onClick={() => void adjust(item.id, { level: lv, reason: 'correction' })}>
+                  {lv}
+                </Word>
+              </span>
+            ))
+          ) : (
+            <>
+              <Word className={styles.primary} onClick={() => void adjust(item.id, { delta: -Math.min(step, item.qty), reason: 'used' })} disabled={item.qty <= 0}>
+                Used {fmtAmt(step, item.unit)}
+              </Word>
+              <span className={styles.sep}> · </span>
+              <Word onClick={() => void adjust(item.id, { delta: step, reason: 'restocked' })}>Added {fmtAmt(step, item.unit)}</Word>
+              {restocks.map((r) => (
+                <span key={r.word}>
+                  <span className={styles.sep}> · </span>
+                  <Word
+                    onClick={() =>
+                      void adjust(item.id, { delta: r.delta, reason: 'restocked', note: `restocked ${r.of === 1 ? '1' : '½'} ${item.packageUnit || 'package'}` })
+                    }
+                  >
+                    {r.word}
+                  </Word>
+                </span>
+              ))}
+              {item.qty > 0 ? (
+                <>
+                  <span className={styles.sep}> · </span>
+                  <Word onClick={() => void adjust(item.id, { delta: -item.qty, reason: 'used' })}>All gone</Word>
+                </>
+              ) : null}
+            </>
+          )}
+        </p>
+      </section>
+
+      <Tell
+        onTell={tell}
+        reply={reply}
+        placeholder={isLevel ? 'full, half, low or out' : `Set amount, in ${unitWord}`}
+        label={`Set the ${isLevel ? 'level' : 'quantity'} of ${item.name}`}
+        examples={isLevel ? [] : ['6', '+2', `${MINUS}1`]}
+      />
+
+      <section id="details" className={styles.part}>
+        <h2 className={styles.caps}>Details</h2>
+        <p className={styles.facts}>
+          Name: <Editable label="Name" value={item.name} onSave={(v) => (v.trim() && v.trim() !== item.name ? patch({ name: v.trim() }) : undefined)} />. Location:{' '}
+          <Editable
+            label="Location"
+            value={item.location}
+            options={LOCATIONS.map((l) => ({ value: l, text: l }))}
+            onSave={(v) => (v !== item.location ? patch({ location: v as Location }) : undefined)}
+          />
+          . Category:{' '}
+          <Editable
+            label="Category"
+            value={item.category}
+            options={PantryCategory.options.map((c) => ({ value: c, text: words(c).toLowerCase() }))}
+            onSave={(v) => (v !== item.category ? patch({ category: v as PantryCategory }) : undefined)}
+          />
+          .{' '}
+          {isLevel ? (
+            <>
+              Tracked by level, never deducted by a cook.{' '}
+              <Word onClick={() => patch({ trackingMode: 'quantity', unit: 'g' })}>Switch to quantity tracking</Word>.
+            </>
+          ) : (
+            <>
+              Low at{' '}
+              <Editable
+                label="Par"
+                value={item.par > 0 ? fmtQty(item.par, item.unit) : ''}
+                placeholder="no par"
+                inputMode="decimal"
+                onSave={(v) => {
+                  const n = Number(v.replace(/[^\d.]/g, ''))
+                  return Number.isFinite(n) && n >= 0 && n !== item.par ? patch({ par: n }) : undefined
+                }}
+              />
+              . Package:{' '}
+              <Editable
+                label="Package"
+                value={item.packageUnit ? `1 ${item.packageUnit}${pkgSize ? ` of ${fmtQty(pkgSize, item.unit)}` : ''}` : ''}
+                placeholder="no package set"
+                onSave={(v) => {
+                  // "1 bag of 500 g", "bag 500", "bag", or blank to clear.
+                  const t = v.trim().toLowerCase()
+                  if (!t) return patch({ packageUnit: null, packageContains: null })
+                  const m = /^(?:1\s+)?([a-z]+)(?:\s+(?:of\s+)?(\d+(?:\.\d+)?))?/.exec(t)
+                  if (!m) return undefined
+                  return patch({ packageUnit: m[1]!, packageContains: m[2] ? Number(m[2]) : null })
+                }}
+              />
+              . Unit: {unitWord}. <Word onClick={() => patch({ trackingMode: 'level' })}>Switch to level tracking</Word>.
+            </>
+          )}
+        </p>
+        <p className={styles.runQuiet}>
+          <Word onClick={() => void putOnList()}>Add to list</Word>
+          <span className={styles.dot}> · </span>
+          {archiving ? (
+            <Confirm question="Archive this item? Its history stays." yes="Archive" onYes={() => void archive()} onNo={() => setArchiving(false)} busy={busy} />
+          ) : (
+            <Word onClick={() => setArchiving(true)}>Archive</Word>
+          )}
+        </p>
+      </section>
+
+      <section id="history" className={styles.part}>
+        <h2 className={styles.caps}>History</h2>
+        {history.error ? <p className={cx(styles.runQuiet, styles.flagWord)}>{errorMessage(history.error)}</p> : null}
+        {history.data && history.data.length === 0 ? <p className={styles.runQuiet}>Nothing yet.</p> : null}
+        {history.data && history.data.length ? (
+          <ul className={styles.lines}>
+            {history.data.map((row) => (
+              <HistoryLine key={row.id} row={row} item={item} isLevel={isLevel} levelAfter={levelAfter.get(row.id) ?? null} />
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <Foot
+        parts={[
+          { id: 'details', label: 'Details' },
+          { id: 'history', label: 'History', count: history.data?.length },
+        ]}
+      />
+    </Layer>
+  )
+}
+
+function HistoryLine({ row, item, isLevel, levelAfter }: { row: Adjustment; item: PantryItem; isLevel: boolean; levelAfter: Level | null }) {
+  const { upsert } = usePantry()
+  const [busy, setBusy] = useState(false)
+  const [undone, setUndone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const now = useMemo(() => new Date(), [])
+
+  async function undo() {
+    setBusy(true)
+    setUndone(true)
+    try {
+      const result = await submitAdjustment(
+        item.id,
+        { delta: -row.delta, reason: 'correction', note: `Undo of ${row.reason}, ${row.delta < 0 ? MINUS : '+'}${fmtQty(Math.abs(row.delta), item.unit)}` },
+        item.qty,
+      )
+      upsert(result.item)
+    } catch (e) {
+      setUndone(false)
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const amount = isLevel
+    ? levelAfter
+      ? `set to ${levelAfter}`
+      : 'level changed'
+    : row.delta === 0
+      ? fmtQty(0, row.unit)
+      : `${row.delta > 0 ? '+' : MINUS}${fmtQty(Math.abs(row.delta), row.unit)}`
+
+  return (
+    <li className={cx(styles.line, styles.lineStatic)}>
+      <span>
+        <span className={styles.lineWhen}>{relativeTime(row.at, now)}</span>
+        <span className={styles.lineName}>
+          {' '}
+          {row.reason}, {amount}
+        </span>
+        <span className={styles.lineMuted}> {SOURCE_WORD[row.source] ?? ''}</span>
+        {row.note ? <span className={styles.lineNote}>{row.note}</span> : null}
+        {error ? <span className={cx(styles.lineNote, styles.flagWord)}>{error}</span> : null}
+      </span>
+      <span className={styles.lineAmount}>
+        {row.delta === 0 ? null : undone ? (
+          <span className={styles.muted}>undone</span>
+        ) : (
+          <Word onClick={() => void undo()} disabled={busy}>
+            undo
+          </Word>
+        )}
+      </span>
+    </li>
+  )
+}

@@ -3,14 +3,13 @@ import { NavLink, useLocation } from 'react-router'
 import { useOnline, usePantry, useSessionUnverified, useShoppingCount, useWaitingCount } from '../data'
 import { cx } from '../lib/cx'
 import { Icon, type IconName } from './Icon'
-import { TimerWatcher } from './TimerWatcher'
 import styles from './Shell.module.css'
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: '/', label: 'Tonight', icon: 'bowl', end: true },
-  { to: '/recipes', label: 'Recipes', icon: 'book' },
-  { to: '/pantry', label: 'Pantry', icon: 'jar' },
-  { to: '/list', label: 'List', icon: 'cart' },
+  { to: '/classic', label: 'Tonight', icon: 'bowl', end: true },
+  { to: '/classic/recipes', label: 'Recipes', icon: 'book' },
+  { to: '/classic/pantry', label: 'Pantry', icon: 'jar' },
+  { to: '/classic/list', label: 'List', icon: 'cart' },
 ]
 
 function useSyncState(): { text: string; tone: 'ok' | 'wait' | 'off' } {
@@ -54,7 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         <span className={styles.iconWrap}>
           <Icon name={n.icon} size={variant === 'rail' ? 17 : 21} />
-          {n.to === '/list' && listCount > 0 ? (
+          {n.to === '/classic/list' && listCount > 0 ? (
             <span className={cx('t-num', styles.badge)} aria-label={`${listCount} to buy`}>
               {listCount}
             </span>
@@ -90,7 +89,6 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className={styles.tabs} aria-label="Sections">
         {links('tab')}
       </nav>
-      <TimerWatcher />
     </div>
   )
 }

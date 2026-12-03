@@ -56,9 +56,10 @@ src/
     db/              drizzle schema, migrations
     services/        business logic, the single source for both transports
   ui/
-    tokens.css       the design system, section 2 of DESIGN-SYSTEM.md
-    components/
-    routes/
+    sentence/        the interface: a sentence on a field that follows the hour (DESIGN-SYSTEM.md)
+    classic/         the previous ledger UI, kept as a backup at /classic, nothing links to it
+    components/      the classic component kit plus the shared bits (toast, session gate, timers)
+    tokens.css       classic tokens
 netlify/functions/
   api.ts             REST, session cookie auth
   mcp.ts             MCP over Streamable HTTP, bearer auth

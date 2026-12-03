@@ -1,0 +1,445 @@
+/**
+ * The first page. One sentence says what you can cook; one line takes what happened; the
+ * list, the pantry and the recipes follow as prose you can press.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { RecipeCategory, fmtAmt, isCount, readiness } from '@core/index'
+import type { PantryItem, ShoppingLine } from '@core/index'
+import { api, newClientId } from '../api/client'
+import type { RecipeSummary } from '../api/client'
+import {
+  announceShoppingChange,
+  clearCookSession,
+  setTonight,
+  startCookSession,
+  useCookSession,
+  usePantry,
+  useResource,
+  useTonight,
+} from '../data'
+import { cx } from '../lib/cx'
+import { CATEGORY_ORDER, itemStatus, quantityText, stepFor, words } from '../lib/labels'
+import { parseLine } from '../lib/parseLine'
+import { Confirm, Foot, Head, Layer, Tell, Word, gapName, ilink, list, rlink, useHashScroll, useHour, whenWord } from './shared'
+import styles from './sentence.module.css'
+
+const EXAMPLES = ['3 lemons', 'cooked the ragu', 'what is low', 'paprika']
+
+export function Home() {
+  const { now, hour, field } = useHour()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const recipes = useResource(() => api.recipes.list({ readiness: true }), [])
+  const shopping = useResource(() => api.shopping.list({ includeDone: true }), [])
+  const { items, adjust, upsert, loading } = usePantry()
+  const session = useCookSession()
+  const tonightId = useTonight()
+  const [reply, setReply] = useState<ReactNode>(null)
+  const [lines, setLines] = useState<ShoppingLine[]>([])
+  const [abandoning, setAbandoning] = useState(false)
+  useEffect(() => {
+    if (shopping.data) setLines(shopping.data)
+  }, [shopping.data])
+  useHashScroll(!loading && recipes.data !== undefined)
+
+  // A page can hand the tell line a start, such as "bay leaves" from the withdrawal.
+  const tellStart = params.get('tell') ?? ''
+  useEffect(() => {
+    if (params.has('tell')) {
+      const next = new URLSearchParams(params)
+      next.delete('tell')
+      setParams(next, { replace: true })
+    }
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const live = items.filter((i) => !i.archivedAt)
+  const low = live.filter((i) => itemStatus(i) !== 'have')
+  const ranked = useMemo(() => {
+    const rank = (r: RecipeSummary) => {
+      const s = readiness(r.gaps ?? [])
+      return s.state === 'ready' ? 0 : s.state === 'unknown' ? 1 : 2 + s.short.length
+    }
+    return [...(recipes.data ?? [])].sort((a, b) => rank(a) - rank(b))
+  }, [recipes.data])
+  const planned = tonightId ? ranked.find((r) => r.id === tonightId) ?? null : null
+  const cooking = session ? ranked.find((r) => r.id === session.recipeId) ?? null : null
+  const first = planned ?? ranked[0]
+  const firstState = first ? readiness(first.gaps ?? []) : null
+  const others = ranked.filter((r) => r.id !== first?.id).slice(0, 2)
+  const open = lines.filter((l) => !l.done)
+
+  const start = (r: RecipeSummary) => {
+    startCookSession(r.id, r.servings)
+    navigate(`/recipes/${encodeURIComponent(r.id)}/cook`)
+  }
+
+  async function putOnList(item: PantryItem) {
+    const added = await api.shopping.add([{ name: item.name, qty: null, pantryItemId: item.id, note: 'Running low' }])
+    announceShoppingChange()
+    setLines((cur) => {
+      const ids = new Set(added.map((a) => a.id))
+      return [...cur.filter((l) => !ids.has(l.id)), ...added]
+    })
+  }
+
+  async function bought(line: ShoppingLine) {
+    const res = await api.shopping.bought(line.id, { restock: false })
+    setLines((cur) => cur.map((l) => (l.id === line.id ? res.line : l)))
+    announceShoppingChange()
+  }
+
+  /* ---- the one input. Deterministic: the app parses, it does not guess. ---- */
+  async function tell(text: string) {
+    const t = text.trim()
+    if (!t) return
+    const m = /^(?:cooked|made)\s+(?:the\s+)?(.+)$/i.exec(t)
+    if (m) {
+      const r = ranked.find((x) => x.title.toLowerCase().includes(m[1]!.toLowerCase()))
+      setReply(
+        r ? (
+          <>
+            Open <Word to={rlink(r)}>{r.title}</Word> to log what you used.
+          </>
+        ) : (
+          <>No recipe called {m[1]}.</>
+        ),
+      )
+      return
+    }
+    if (/^(what'?s|whats|what is)?\s*(running\s+)?low\??$/i.test(t)) {
+      setReply(low.length ? <>Low on {list(low.map((i) => i.name.toLowerCase()))}.</> : <>Nothing is running low.</>)
+      return
+    }
+    const parsed = parseLine(t)
+    if (parsed.error) {
+      setReply(<>{parsed.error}.</>)
+      return
+    }
+    if (parsed.qty !== null) {
+      const existing = live.find((i) => i.name.toLowerCase() === parsed.name.toLowerCase())
+      if (existing && (existing.unit === parsed.unit || (isCount(existing.unit) && parsed.unit === ''))) {
+        await adjust(existing.id, { delta: parsed.qty, reason: 'restocked' })
+        setReply(
+          <>
+            Added {fmtAmt(parsed.qty, existing.unit)} to <Word to={ilink(existing)}>{existing.name.toLowerCase()}</Word>.
+          </>,
+        )
+        return
+      }
+      const res = await api.pantry.add({
+        name: parsed.name,
+        category: 'pantry',
+        location: 'pantry',
+        tags: [],
+        clientId: newClientId(),
+        trackingMode: 'quantity',
+        unit: parsed.unit,
+        qty: parsed.qty,
+        par: 0,
+        packageUnit: null,
+        packageContains: null,
+      })
+      upsert(res.item)
+      setReply(
+        <>
+          Noted, {quantityText(res.item)} {res.item.name.toLowerCase()}, new in the <Word to={ilink(res.item)}>pantry</Word>.
+        </>,
+      )
+      return
+    }
+    const q = t.toLowerCase()
+    const rs = ranked.filter((r) => r.title.toLowerCase().includes(q))
+    const ps = live.filter((i) => i.name.toLowerCase().includes(q))
+    if (rs.length === 0 && ps.length === 0) {
+      setReply(
+        <>
+          No match for {t}. <Word to={`/recipes/new?title=${encodeURIComponent(t)}`}>Add it as a recipe</Word>, or add a number to
+          put it in the pantry.
+        </>,
+      )
+      return
+    }
+    setReply(
+      <>
+        {rs.map((r, i) => (
+          <span key={r.id}>
+            {i > 0 ? ', ' : ''}
+            <Word to={rlink(r)}>{r.title}</Word>
+          </span>
+        ))}
+        {rs.length && ps.length ? '. ' : ''}
+        {ps.map((p, i) => (
+          <span key={p.id}>
+            {i > 0 ? ', ' : ''}
+            <Word to={ilink(p)}>{p.name}</Word>, {quantityText(p)}
+          </span>
+        ))}
+        .
+      </>,
+    )
+  }
+
+  const suggestions = (q: string) => {
+    const s = q.trim().toLowerCase()
+    if (s.length < 2 || /^\d/.test(s)) return []
+    return [
+      ...ranked.filter((r) => r.title.toLowerCase().includes(s)).map((r) => ({ key: `r-${r.id}`, text: r.title, to: rlink(r) })),
+      ...live.filter((i) => i.name.toLowerCase().includes(s)).map((i) => ({ key: `p-${i.id}`, text: i.name, to: ilink(i) })),
+    ].slice(0, 4)
+  }
+
+  return (
+    <Layer field={field}>
+      <Head now={now} />
+
+      <section id="tonight" className={styles.lead} aria-live="polite">
+        {session ? (
+          <>
+            <p className={styles.sentence}>
+              You are cooking <em>{cooking?.title ?? session.recipeId}</em>, step {session.stepIndex + 1}.
+            </p>
+            <p className={styles.actions}>
+              <Word to={`/recipes/${encodeURIComponent(session.recipeId)}/cook`} className={styles.primary}>
+                Resume
+              </Word>
+              <span className={styles.sep}> · </span>
+              {abandoning ? (
+                <Confirm
+                  question="Abandon this cook? Nothing is recorded."
+                  yes="Abandon"
+                  onYes={() => {
+                    clearCookSession()
+                    setAbandoning(false)
+                  }}
+                  onNo={() => setAbandoning(false)}
+                />
+              ) : (
+                <Word onClick={() => setAbandoning(true)}>Abandon</Word>
+              )}
+            </p>
+          </>
+        ) : !first ? (
+          <p className={styles.sentence}>{recipes.loading ? 'Loading.' : 'No recipes yet.'}</p>
+        ) : planned ? (
+          <p className={styles.sentence}>
+            {whenWord(hour)} you planned <em>{first.title}</em>.{' '}
+            {firstState?.state === 'ready'
+              ? 'Everything is here.'
+              : firstState?.state === 'short'
+                ? `You are short ${list(firstState.short.slice(0, 3).map(gapName))}${firstState.short.length > 3 ? ', and a little more' : ''}.`
+                : firstState?.unknown[0]
+                  ? `Check the ${gapName(firstState.unknown[0])}.`
+                  : ''}
+          </p>
+        ) : firstState?.state === 'ready' ? (
+          <p className={styles.sentence}>
+            {whenWord(hour)} you can make <em>{first.title}</em>. Everything is here.
+          </p>
+        ) : firstState?.state === 'short' ? (
+          <p className={styles.sentence}>
+            <em>{first.title}</em> is the closest thing to dinner. You are short {list(firstState.short.slice(0, 3).map(gapName))}
+            {firstState.short.length > 3 ? ', and a little more' : ''}.
+          </p>
+        ) : (
+          <p className={styles.sentence}>
+            <em>{first.title}</em> is probably possible. {firstState?.unknown[0] ? `Check the ${gapName(firstState.unknown[0])}.` : ''}
+          </p>
+        )}
+
+        {first && !session ? (
+          <p className={styles.actions}>
+            <Word onClick={() => start(first)} className={styles.primary}>
+              Start cooking
+            </Word>
+            <span className={styles.sep}> · </span>
+            <Word to={rlink(first)}>Open recipe</Word>
+            {planned ? (
+              <>
+                <span className={styles.sep}> · </span>
+                <Word onClick={() => setTonight(null)}>Unplan</Word>
+              </>
+            ) : others.length ? (
+              <span className={styles.else}>
+                {' '}
+                or{' '}
+                {others.map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 ? ' or ' : ''}
+                    <Word to={rlink(r)}>{r.title}</Word>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+        {!first && !recipes.loading ? (
+          <p className={styles.actions}>
+            <Word to="/recipes/new" className={styles.primary}>
+              Add a recipe
+            </Word>
+          </p>
+        ) : null}
+      </section>
+
+      <Tell key={tellStart} onTell={tell} reply={reply} suggest={suggestions} examples={EXAMPLES} initial={tellStart} />
+
+      <section id="list" className={styles.part}>
+        <h2 className={styles.caps}>List</h2>
+        {open.length === 0 ? (
+          <p className={styles.run}>Nothing to buy.</p>
+        ) : (
+          <p className={styles.run}>
+            {open.map((l, k) => (
+              <span key={l.id} className={styles.inline}>
+                {k > 0 ? <span className={styles.dot}> · </span> : null}
+                <button type="button" className={styles.item} onClick={() => void bought(l)} aria-label={`Bought ${l.name}`}>
+                  <span className={styles.box} aria-hidden="true" />
+                  {l.name}
+                  {l.qty !== null ? <span className={styles.qty}> {fmtAmt(l.qty, l.unit)}</span> : null}
+                </button>
+              </span>
+            ))}
+          </p>
+        )}
+        {lines.some((l) => l.done) ? (
+          <p className={styles.runQuiet}>
+            Bought: {list(lines.filter((l) => l.done).map((l) => l.name.toLowerCase()))}.{' '}
+            <Word
+              onClick={() => {
+                void api.shopping.clear().then(() => {
+                  setLines((cur) => cur.filter((l) => !l.done))
+                  announceShoppingChange()
+                })
+              }}
+            >
+              Clear
+            </Word>
+          </p>
+        ) : null}
+      </section>
+
+      <section id="pantry" className={styles.part}>
+        <h2 className={styles.caps}>Pantry</h2>
+        {low.length ? (
+          <p className={styles.runQuiet}>
+            Running low on {low.length}. <Word onClick={() => void Promise.all(low.map(putOnList))}>Add all to list</Word>.
+          </p>
+        ) : null}
+        {CATEGORY_ORDER.map((c) => {
+          const xs = live.filter((i) => i.category === c).sort((a, b) => a.name.localeCompare(b.name))
+          if (!xs.length) return null
+          return (
+            <p key={c} className={styles.run}>
+              <span className={styles.runHead}>{words(c)}</span>
+              {xs.map((i, k) => (
+                <HouseItem key={i.id} item={i} first={k === 0} adjust={adjust} onList={lines.some((l) => l.pantryItemId === i.id && !l.done)} putOnList={putOnList} />
+              ))}
+            </p>
+          )
+        })}
+      </section>
+
+      <section id="recipes" className={styles.part}>
+        <h2 className={styles.caps}>Recipes</h2>
+        {RecipeCategory.options.map((c) => {
+          const xs = ranked.filter((r) => r.category === c)
+          if (!xs.length) return null
+          return (
+            <p key={c} className={styles.run}>
+              <span className={styles.runHead}>{words(c)}</span>
+              {xs.map((r, k) => {
+                const s = readiness(r.gaps ?? [])
+                return (
+                  <span key={r.id} className={styles.inline}>
+                    {k > 0 ? <span className={styles.dot}> · </span> : null}
+                    <Link to={rlink(r)} className={styles.item}>
+                      {r.title}
+                      <span className={cx(styles.qty, s.state !== 'ready' && styles.flagWord)}>
+                        {' '}
+                        {s.state === 'ready' ? 'ready' : s.state === 'short' ? `short ${s.short.length}` : 'unsure'}
+                      </span>
+                    </Link>
+                  </span>
+                )
+              })}
+            </p>
+          )
+        })}
+        <p className={styles.runQuiet}>
+          <Word to="/recipes/new">Add a recipe</Word>
+        </p>
+      </section>
+
+      <Foot
+        parts={[
+          { id: 'tonight', label: 'Tonight' },
+          { id: 'list', label: 'List', count: open.length },
+          { id: 'pantry', label: 'Pantry', count: low.length },
+          { id: 'recipes', label: 'Recipes' },
+        ]}
+      />
+    </Layer>
+  )
+}
+
+/** A pantry item as a word. Press it and it opens a line of things you can do to it, right there. */
+function HouseItem({
+  item,
+  first,
+  adjust,
+  onList,
+  putOnList,
+}: {
+  item: PantryItem
+  first: boolean
+  adjust: (id: string, req: { delta?: number; level?: 'full' | 'half' | 'low' | 'out'; reason: 'used' | 'restocked' | 'correction' }) => Promise<boolean>
+  onList: boolean
+  putOnList: (item: PantryItem) => Promise<void>
+}) {
+  const [open, setOpen] = useState(false)
+  const st = itemStatus(item)
+  const level = item.trackingMode === 'level'
+  const step = stepFor(item)
+  const flag = st === 'have' ? '' : level ? '' : st === 'low' ? ', low' : ', out'
+  return (
+    <span className={styles.inline}>
+      {!first ? <span className={styles.dot}> · </span> : null}
+      <button
+        type="button"
+        className={cx(styles.item, st !== 'have' && styles.flagWord, open && styles.itemOpen)}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {item.name}
+        <span className={styles.qty}> {quantityText(item)}</span>
+        {flag}
+      </button>
+      {open ? (
+        <span className={styles.acts} role="group" aria-label={`${item.name} actions`}>
+          {level ? (
+            (['full', 'half', 'low', 'out'] as const).map((l) => (
+              <Word key={l} onClick={() => void adjust(item.id, { level: l, reason: 'correction' })}>
+                {l}
+              </Word>
+            ))
+          ) : (
+            <>
+              <Word onClick={() => void adjust(item.id, { delta: -Math.min(step, item.qty), reason: 'used' })}>
+                used {fmtAmt(step, item.unit)}
+              </Word>
+              <Word onClick={() => void adjust(item.id, { delta: step, reason: 'restocked' })}>added {fmtAmt(step, item.unit)}</Word>
+              {item.qty > 0 ? <Word onClick={() => void adjust(item.id, { delta: -item.qty, reason: 'used' })}>all gone</Word> : null}
+            </>
+          )}
+          {onList ? <span className={styles.muted}>on the list</span> : <Word onClick={() => void putOnList(item)}>add to list</Word>}
+          <Word to={ilink(item)}>details</Word>
+          <Word onClick={() => setOpen(false)}>close</Word>
+        </span>
+      ) : null}
+    </span>
+  )
+}

@@ -1,7 +1,0 @@
-.wrap { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 40px var(--gutter); }
-.column { width: min(100%, 340px); }
-.mark { display: flex; align-items: baseline; gap: 8px; color: var(--ink); }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--moss); position: relative; top: -2px; }
-.lede { margin-top: 10px; }
-.form { display: flex; flex-direction: column; gap: 16px; margin-top: 36px; }
-.error { color: var(--out); }

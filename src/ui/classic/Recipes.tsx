@@ -56,7 +56,7 @@ export function Recipes() {
       onClose={() => setCreating(false)}
       onSaved={(r) => {
         setCreating(false)
-        navigate(`/recipes/${encodeURIComponent(r.id)}`)
+        navigate(`/classic/recipes/${encodeURIComponent(r.id)}`)
       }}
     />
   )

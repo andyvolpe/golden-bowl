@@ -86,7 +86,7 @@ export function Home() {
         <EmptyState
           title="Nothing in the library yet."
           action={
-            <Button onClick={() => (window.location.href = '/recipes')}>
+            <Button onClick={() => (window.location.href = '/classic/recipes')}>
               <Icon name="plus" />
               Add a recipe
             </Button>
@@ -102,7 +102,7 @@ export function Home() {
 
       {ready.length > 0 ? (
         <section className={page.section} aria-labelledby="ready-h">
-          <SectionHead id="ready-h" note={<Link to="/recipes">All recipes</Link>}>
+          <SectionHead id="ready-h" note={<Link to="/classic/recipes">All recipes</Link>}>
             {anyReady ? 'Ready to cook' : 'Closest to ready'}
           </SectionHead>
           <ul>
@@ -117,7 +117,7 @@ export function Home() {
 
       {low.length > 0 ? (
         <section className={page.section} aria-labelledby="low-h">
-          <SectionHead id="low-h" note={<Link to="/pantry">See pantry</Link>}>
+          <SectionHead id="low-h" note={<Link to="/classic/pantry">See pantry</Link>}>
             Running low
           </SectionHead>
           <ul>
@@ -127,7 +127,7 @@ export function Home() {
           </ul>
           {low.length > 6 ? (
             <p className={cx('t-small', styles.more)}>
-              <Link to="/pantry">{low.length - 6} more in the pantry</Link>
+              <Link to="/classic/pantry">{low.length - 6} more in the pantry</Link>
             </p>
           ) : null}
         </section>
@@ -153,7 +153,7 @@ function TonightPanel({ recipe, chosen }: { recipe: RecipeSummary; chosen: boole
 
   const start = () => {
     startCookSession(recipe.id, recipe.servings)
-    navigate(`/recipes/${encodeURIComponent(recipe.id)}/cook`)
+    navigate(`/classic/recipes/${encodeURIComponent(recipe.id)}/cook`)
   }
 
   return (
@@ -161,7 +161,7 @@ function TonightPanel({ recipe, chosen }: { recipe: RecipeSummary; chosen: boole
       <MicroLabel as="p" className={styles.panelLabel}>
         {chosen ? 'Planned' : 'Suggested'}
       </MicroLabel>
-      <Link to={`/recipes/${encodeURIComponent(recipe.id)}`} className={cx('t-h2', styles.panelTitle)}>
+      <Link to={`/classic/recipes/${encodeURIComponent(recipe.id)}`} className={cx('t-h2', styles.panelTitle)}>
         {recipe.title}
       </Link>
       <p className={cx('t-small', styles.panelMeta)}>{recipeMeta(recipe)}</p>
@@ -176,7 +176,7 @@ function TonightPanel({ recipe, chosen }: { recipe: RecipeSummary; chosen: boole
             Change
           </Button>
         ) : (
-          <Button variant="bare" onClick={() => navigate('/recipes')}>
+          <Button variant="bare" onClick={() => navigate('/classic/recipes')}>
             Choose another
           </Button>
         )}
@@ -216,7 +216,7 @@ function ResumePanel({ session }: { session: StoredCookSession }) {
         ) : null}
       </p>
       <div className={styles.panelActions}>
-        <Button size="lg" onClick={() => navigate(`/recipes/${encodeURIComponent(session.recipeId)}/cook`)}>
+        <Button size="lg" onClick={() => navigate(`/classic/recipes/${encodeURIComponent(session.recipeId)}/cook`)}>
           Resume
         </Button>
         <Button variant="bare" onClick={() => setConfirming(true)}>
@@ -269,7 +269,7 @@ function LowRow({ item }: { item: PantryItem }) {
   }
   return (
     <Row className={styles.lowRow}>
-      <RowLink to={`/pantry/${encodeURIComponent(item.id)}`} className={styles.lowName}>
+      <RowLink to={`/classic/pantry/${encodeURIComponent(item.id)}`} className={styles.lowName}>
         {item.name}
       </RowLink>
       <span className={cx('t-num', 't-small', styles.lowQty)}>{quantityText(item)}</span>

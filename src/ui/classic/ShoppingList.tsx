@@ -184,7 +184,7 @@ export function ShoppingList() {
         <EmptyState
           title="Nothing to buy."
           action={
-            <Button onClick={() => navigate('/pantry')}>
+            <Button onClick={() => navigate('/classic/pantry')}>
               <Icon name="jar" size={16} />
               Open the pantry
             </Button>

@@ -84,7 +84,7 @@ export function PantryDetail() {
 
   return (
     <>
-      <Link to="/pantry" className={`${styles.back}`}>
+      <Link to="/classic/pantry" className={`${styles.back}`}>
         <Icon name="chevronLeft" size={14} />
         The pantry
       </Link>
@@ -165,7 +165,7 @@ export function PantryDetail() {
         <ArchiveActions
           item={item}
           onCancel={() => setArchiving(false)}
-          onDone={() => navigate('/pantry')}
+          onDone={() => navigate('/classic/pantry')}
         />
       </Sheet>
     </>

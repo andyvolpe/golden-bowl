@@ -53,7 +53,7 @@ export function Cook() {
     started.current = true
     const current = readCookSession()
     if (current && current.recipeId !== data.id) {
-      navigate(`/recipes/${encodeURIComponent(data.id)}`, { replace: true })
+      navigate(`/classic/recipes/${encodeURIComponent(data.id)}`, { replace: true })
       return
     }
     if (!current) {
@@ -70,7 +70,7 @@ export function Cook() {
         <div className={styles.message}>
           <h1 className={`t-h1`}>Not found</h1>
           <p className={`t-body ${page.muted}`}>{errorMessage(recipe.error)}</p>
-          <Link to="/recipes" className={`t-small ${styles.back}`}>
+          <Link to="/classic/recipes" className={`t-small ${styles.back}`}>
             Back to recipes
           </Link>
         </div>
@@ -221,7 +221,7 @@ function CookView({ recipe, session }: { recipe: Recipe; session: StoredCookSess
     })
   }, [idx])
 
-  const recipePath = `/recipes/${encodeURIComponent(recipe.id)}`
+  const recipePath = `/classic/recipes/${encodeURIComponent(recipe.id)}`
   /** Leaving keeps the session, so the cook can be resumed from the home screen. */
   const leave = useCallback(() => navigate(recipePath), [navigate, recipePath])
 

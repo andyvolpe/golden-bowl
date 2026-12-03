@@ -30,7 +30,7 @@ function Resume({ recipeId, stepIndex }: { recipeId: string; stepIndex: number }
         {total ? ` of ${total}` : ''}
       </p>
       <div className={styles.actions}>
-        <Button size="sm" onClick={() => navigate(`/recipes/${encodeURIComponent(recipeId)}/cook`)}>
+        <Button size="sm" onClick={() => navigate(`/classic/recipes/${encodeURIComponent(recipeId)}/cook`)}>
           Resume
         </Button>
         <Button size="sm" variant="quiet" onClick={() => setConfirming(true)}>

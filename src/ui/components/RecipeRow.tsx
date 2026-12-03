@@ -25,7 +25,7 @@ export function RecipeRow({ recipe, className }: { recipe: RecipeSummary; classN
   const marker = readinessMarker(recipe.gaps)
   return (
     <Row className={cx(styles.row, className)}>
-      <RowLink to={`/recipes/${encodeURIComponent(recipe.id)}`} className={styles.text}>
+      <RowLink to={`/classic/recipes/${encodeURIComponent(recipe.id)}`} className={styles.text}>
         <span className={cx('t-name', styles.title)}>{recipe.title}</span>
         <span className={cx('t-small', styles.meta)}>{recipeMeta(recipe)}</span>
       </RowLink>

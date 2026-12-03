@@ -32,7 +32,7 @@ export function RecipeDetail() {
   if (res.error) {
     return (
       <>
-        <Link to="/recipes" className={page.back}>
+        <Link to="/classic/recipes" className={page.back}>
           <Icon name="chevronLeft" size={14} />
           Recipes
         </Link>
@@ -86,7 +86,7 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
   const ready = gaps ? readiness(gaps) : null
   const shortLines = ready ? [...ready.short, ...ready.unknown] : []
 
-  const openCook = () => navigate(`/recipes/${encodeURIComponent(recipe.id)}/cook`, { state: { servings } })
+  const openCook = () => navigate(`/classic/recipes/${encodeURIComponent(recipe.id)}/cook`, { state: { servings } })
 
   function startCook() {
     const current = readCookSession()
@@ -162,7 +162,7 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
 
   return (
     <>
-      <Link to="/recipes" className={page.back}>
+      <Link to="/classic/recipes" className={page.back}>
         <Icon name="chevronLeft" size={14} />
         Recipes
       </Link>
@@ -430,7 +430,7 @@ function DeleteSheet({ recipe, open, onClose }: { recipe: Recipe; open: boolean;
     try {
       await api.recipes.delete(recipe.id)
       toast(`Deleted ${recipe.title}`)
-      navigate('/recipes')
+      navigate('/classic/recipes')
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)

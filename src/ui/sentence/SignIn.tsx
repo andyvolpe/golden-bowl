@@ -1,11 +1,12 @@
+/** The door. One sentence, one line for the passphrase. */
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError, api } from '../api/client'
-import { Button, Field } from '../components'
 import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
-import styles from './SignIn.module.css'
+import { fieldFor, timeLine } from './shared'
+import styles from './sentence.module.css'
 
 export function SignIn() {
   const [passphrase, setPassphrase] = useState('')
@@ -15,6 +16,8 @@ export function SignIn() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const now = new Date()
+  const field = fieldFor(now.getHours())
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,34 +36,42 @@ export function SignIn() {
     }
   }
 
+  const style = {
+    '--f-bg': field.bg,
+    '--f-ink': field.ink,
+    '--f-ink2': field.ink2,
+    '--f-ink3': field.ink3,
+    '--f-accent': field.accent,
+    '--f-rule': field.rule,
+  } as React.CSSProperties
+
   return (
-    <div className={styles.wrap}>
-      <div className={styles.column}>
-        <h1 className={cx('t-h1', styles.mark)}>
-          Golden Bowl
-          <span className={styles.dot} aria-hidden="true" />
-        </h1>
-        <p className={cx('t-lede', styles.lede)}>The kitchen ledger.</p>
-        <form className={styles.form} onSubmit={submit}>
-          <Field
+    <div className={styles.layer} style={style}>
+      <div className={cx(styles.column, styles.signIn)}>
+        <p className={styles.time}>{timeLine(now)}</p>
+        <p className={styles.sentence} style={{ marginTop: 24 }}>
+          <em>Golden Bowl.</em> The kitchen ledger.
+        </p>
+        <form onSubmit={submit} className={styles.tellForm} style={{ marginTop: 40, maxWidth: 420 }}>
+          <input
             ref={input}
-            label="Passphrase"
+            className={styles.tellInput}
             type="password"
+            aria-label="Passphrase"
+            placeholder="Passphrase"
             autoFocus
             autoComplete="current-password"
             value={passphrase}
             onChange={(e) => setPassphrase(e.target.value)}
             aria-invalid={error ? true : undefined}
+            enterKeyHint="go"
           />
-          {error ? (
-            <p role="alert" className={cx('t-small', styles.error)}>
-              {error}
-            </p>
-          ) : null}
-          <Button type="submit" size="lg" block disabled={busy}>
-            Sign in
-          </Button>
         </form>
+        {error ? (
+          <p role="alert" className={cx(styles.reply, styles.flagWord)} style={{ marginTop: 14 }}>
+            {error}
+          </p>
+        ) : null}
       </div>
     </div>
   )
