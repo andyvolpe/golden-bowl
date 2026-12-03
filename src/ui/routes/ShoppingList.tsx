@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { FormEvent } from 'react'
 import { fmtQty } from '@core/index'
@@ -12,7 +12,6 @@ import { parseLine } from '../lib/parseLine'
 import page from './page.module.css'
 import styles from './ShoppingList.module.css'
 
-const CHOICE_MS = 3000
 
 type Group = { key: string; title: string; lines: ShoppingLine[] }
 
@@ -39,48 +38,17 @@ function groupLines(open: ShoppingLine[]): Group[] {
 export function ShoppingList() {
   const toast = useToast()
   const navigate = useNavigate()
-  const { upsert } = usePantry()
+  const { items, upsert } = usePantry()
   const resource = useResource(() => api.shopping.list({ includeDone: true }), [])
   const [lines, setLines] = useState<ShoppingLine[]>([])
   const [text, setText] = useState('')
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
-  const timers = useRef(new Map<string, number>())
-  const pendingLines = useRef(new Map<string, ShoppingLine>())
+  const [putAway, setPutAway] = useState<ReadonlySet<string>>(new Set())
 
   useEffect(() => {
     if (resource.data) setLines(resource.data)
   }, [resource.data])
 
-  // A navigation away commits any line still inside its three second window.
-  useEffect(() => {
-    const t = timers.current
-    const p = pendingLines.current
-    return () => {
-      for (const [id, timer] of t) {
-        window.clearTimeout(timer)
-        void api.shopping
-          .bought(id, { restock: false })
-          .then(announceShoppingChange)
-          .catch(() => undefined)
-      }
-      t.clear()
-      p.clear()
-    }
-  }, [])
-
-  function settle(id: string) {
-    window.clearTimeout(timers.current.get(id))
-    timers.current.delete(id)
-    pendingLines.current.delete(id)
-    setPending((cur) => {
-      const next = new Set(cur)
-      next.delete(id)
-      return next
-    })
-  }
-
   async function commit(line: ShoppingLine, restock: boolean) {
-    settle(line.id)
     try {
       const res = await api.shopping.bought(
         line.id,
@@ -89,7 +57,10 @@ export function ShoppingList() {
       setLines((cur) => cur.map((l) => (l.id === line.id ? res.line : l)))
       if (res.adjustment) upsert(res.adjustment.item)
       announceShoppingChange()
-      if (restock) toast('Added 1 package to pantry')
+      if (restock) {
+        setPutAway((cur) => new Set(cur).add(line.id))
+        toast(res.adjustment?.item.trackingMode === 'level' ? `${line.name} set to full` : `Put 1 package of ${line.name} away`)
+      }
     } catch (e) {
       toast(errorMessage(e), 'clay')
     }
@@ -97,20 +68,7 @@ export function ShoppingList() {
 
   function toggle(line: ShoppingLine) {
     if (line.done) return
-    if (pending.has(line.id)) {
-      settle(line.id)
-      return
-    }
-    if (!line.pantryItemId) {
-      void commit(line, false)
-      return
-    }
-    pendingLines.current.set(line.id, line)
-    setPending((cur) => new Set(cur).add(line.id))
-    timers.current.set(
-      line.id,
-      window.setTimeout(() => void commit(line, false), CHOICE_MS),
-    )
+    void commit(line, false)
   }
 
   async function add(e: FormEvent) {
@@ -142,7 +100,6 @@ export function ShoppingList() {
   }
 
   async function removeLine(line: ShoppingLine) {
-    settle(line.id)
     try {
       await api.shopping.clear([line.id])
       setLines((cur) => cur.filter((l) => l.id !== line.id))
@@ -163,6 +120,12 @@ export function ShoppingList() {
     }
   }
 
+  // Only offer to put a package away when the app knows what a package is.
+  const canPutAway = (line: ShoppingLine) => {
+    const item = line.pantryItemId ? items.find((i) => i.id === line.pantryItemId) : undefined
+    return item !== undefined && (item.trackingMode === 'level' || (item.packageContains !== null && item.packageContains > 0))
+  }
+
   const open = lines.filter((l) => !l.done)
   const bought = lines.filter((l) => l.done)
   const groups = groupLines(open)
@@ -172,9 +135,9 @@ export function ShoppingList() {
     <LineRow
       key={line.id}
       line={line}
-      checked={done || pending.has(line.id)}
+      checked={done}
       done={done}
-      choice={!done && pending.has(line.id) && line.pantryItemId !== null}
+      choice={done && canPutAway(line) && !putAway.has(line.id)}
       onToggle={() => toggle(line)}
       onRestock={() => void commit(line, true)}
       onRemove={() => void removeLine(line)}
@@ -240,7 +203,7 @@ export function ShoppingList() {
 
       {bought.length > 0 ? (
         <section className={styles.group} aria-label="In the cart">
-          <SectionHead note={bought.length}>In the cart</SectionHead>
+          <SectionHead note="put away what you bought, then clear">In the cart</SectionHead>
           {bought.map((line) => row(line, true))}
         </section>
       ) : null}
@@ -300,8 +263,9 @@ function LineRow({
       </RowControl>
       {choice ? (
         <RowControl className={styles.choice}>
-          <Button variant="quiet" size="sm" onClick={onRestock}>
-            Add 1 package to pantry
+          <Button variant="bare" size="sm" onClick={onRestock}>
+            <Icon name="jar" size={14} />
+            Put 1 package away
           </Button>
         </RowControl>
       ) : null}

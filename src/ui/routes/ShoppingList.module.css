@@ -20,7 +20,8 @@
   gap: 6px 12px;
   padding: 10px var(--row-inset);
 }
-.bought { opacity: 0.5; }
+.bought .name, .bought .note, .bought .qty { opacity: 0.55; }
+.bought .choice { margin-top: 2px; }
 
 .check {
   display: inline-flex;

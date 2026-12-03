@@ -164,5 +164,6 @@ export function fmtQty(qty: number, unit: string): string {
   else if (unit === 'oz' || unit === 'lb' || unit === 'fl oz' || unit === 'pinch') places = 1
   else if (isCountUnit(unit)) places = 0
   const n = qty.toFixed(places)
-  return unit === '' ? n : `${n} ${unit}`
+  if (unit === '') return n
+  return `${n} ${isCountUnit(unit) ? pluralUnit(unit, Number(n)) : unit}`
 }

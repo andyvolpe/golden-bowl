@@ -382,5 +382,7 @@ export const Gap = z.object({
   manual: z.boolean(),
   /** An optional ingredient never makes a recipe short. */
   optional: z.boolean().default(false),
+  /** The pantry item's own name, for copy. Null when untracked. */
+  itemName: z.string().nullable().default(null),
 })
 export type Gap = z.infer<typeof Gap>

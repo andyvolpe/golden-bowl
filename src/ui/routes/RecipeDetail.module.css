@@ -118,3 +118,5 @@
     align-items: start;
   }
 }
+
+.ingNote { display: inline-flex; align-items: center; gap: 14px; }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { readiness, status as stockStatus } from '@core/index'
-import type { PantryItem } from '@core/index'
+import type { Gap, PantryItem } from '@core/index'
 import { api } from '../api/client'
 import type { RecipeSummary } from '../api/client'
 import {
@@ -136,6 +136,9 @@ export function Home() {
   )
 }
 
+/** The pantry item's name when there is one; a recipe line like "garlic, minced" otherwise loses its note. */
+const gapName = (g: Gap) => (g.itemName ?? g.ingredientName.split(',')[0] ?? g.ingredientName).toLowerCase()
+
 /** Tonight's dish, whether it is possible, and the one button. */
 function TonightPanel({ recipe, chosen }: { recipe: RecipeSummary; chosen: boolean }) {
   const navigate = useNavigate()
@@ -144,9 +147,9 @@ function TonightPanel({ recipe, chosen }: { recipe: RecipeSummary; chosen: boole
   let line = 'Checking the pantry'
   if (r.state === 'ready') line = 'Everything on hand'
   else if (r.state === 'short') {
-    const names = r.short.slice(0, 2).map((g) => g.ingredientName.toLowerCase())
+    const names = r.short.slice(0, 2).map((g) => gapName(g))
     line = `Short ${r.short.length === 1 ? '' : `${r.short.length}, `}${names.join(', ')}${r.short.length > 2 ? ' and more' : ''}`
-  } else if (r.state === 'unknown') line = `Can’t tell, ${r.unknown[0]?.ingredientName.toLowerCase()} needs a look`
+  } else if (r.state === 'unknown') line = `Can’t tell, ${r.unknown[0] ? gapName(r.unknown[0]) : 'something'} needs a look`
 
   const start = () => {
     startCookSession(recipe.id, recipe.servings)

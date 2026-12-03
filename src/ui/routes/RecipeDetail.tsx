@@ -128,7 +128,7 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
       shortLines.map((g) => {
         const ing = ingByPosition.get(g.ingredientPosition)
         return {
-          name: g.ingredientName,
+          name: g.itemName ?? g.ingredientName,
           qty: g.manual ? null : g.shortfall,
           unit: g.manual || g.unit === null ? '' : g.unit,
           note,
@@ -234,14 +234,15 @@ function Detail({ recipe, refetch }: { recipe: Recipe; refetch: () => void }) {
           <SectionHead
             id="ing-h"
             note={
-              shortLines.length > 0 ? (
-                <Button variant="bare" size="sm" onClick={addMissing} disabled={adding}>
-                  <Icon name="cart" size={14} />
-                  Add {shortLines.length} missing to list
-                </Button>
-              ) : servings !== recipe.servings ? (
-                `scaled ${trimNumber(ratio)}x`
-              ) : undefined
+              <span className={styles.ingNote}>
+                {servings !== recipe.servings ? <span>scaled {trimNumber(ratio)}x</span> : null}
+                {shortLines.length > 0 ? (
+                  <Button variant="bare" size="sm" onClick={addMissing} disabled={adding}>
+                    <Icon name="cart" size={14} />
+                    Add {shortLines.length} missing to list
+                  </Button>
+                ) : null}
+              </span>
             }
           >
             Ingredients

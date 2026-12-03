@@ -111,12 +111,13 @@ describe('fmtQty', () => {
   it('uses no fractions and a unit suffix', () => {
     expect(fmtQty(300, 'g')).toBe('300 g')
     expect(fmtQty(6, '')).toBe('6')
-    expect(fmtQty(3, 'clove')).toBe('3 clove')
+    expect(fmtQty(3, 'clove')).toBe('3 cloves')
+    expect(fmtQty(1, 'clove')).toBe('1 clove')
     expect(fmtQty(1.5, 'cup')).toBe('1.50 cup')
   })
   it('renders count-family quantities with no decimals', () => {
-    expect(fmtQty(20, 'clove')).toBe('20 clove')
-    expect(fmtQty(2.4, 'bag')).toBe('2 bag')
+    expect(fmtQty(20, 'clove')).toBe('20 cloves')
+    expect(fmtQty(2.4, 'bag')).toBe('2 bags')
     expect(fmtQty(3.2, '')).toBe('3')
   })
 })

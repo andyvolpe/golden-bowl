@@ -99,15 +99,15 @@ describe('readiness', () => {
   })
   it('is ready when every tracked line is there, ignoring untracked and optional ones', () => {
     const r = readiness([
-      { ingredientPosition: 0, ingredientName: 'salt', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false },
-      { ingredientPosition: 1, ingredientName: 'flour', status: 'low', shortfall: null, unit: 'g', manual: false, optional: false },
-      { ingredientPosition: 2, ingredientName: 'chives', status: 'out', shortfall: 1, unit: '', manual: false, optional: true },
+      { ingredientPosition: 0, ingredientName: 'salt', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false, itemName: null },
+      { ingredientPosition: 1, ingredientName: 'flour', status: 'low', shortfall: null, unit: 'g', manual: false, optional: false, itemName: null },
+      { ingredientPosition: 2, ingredientName: 'chives', status: 'out', shortfall: 1, unit: '', manual: false, optional: true, itemName: null },
     ])
     expect(r).toMatchObject({ state: 'ready', short: [], unknown: [] })
   })
   it('is unknown, not ready, when a line cannot be checked', () => {
     const r = readiness([
-      { ingredientPosition: 0, ingredientName: 'cream', status: 'have', shortfall: null, unit: 'ml', manual: true, optional: false },
+      { ingredientPosition: 0, ingredientName: 'cream', status: 'have', shortfall: null, unit: 'ml', manual: true, optional: false, itemName: null },
     ])
     expect(r.state).toBe('unknown')
     expect(r.unknown).toHaveLength(1)

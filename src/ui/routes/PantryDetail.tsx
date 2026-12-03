@@ -236,6 +236,7 @@ function QuantityAdjust({
           </div>
         </div>
       ) : null}
+      {item.packageContains !== null && item.packageContains > 0 && !isCount(item.unit) ? (
       <div>
         <MicroLabel className={page.muted}>How much is left</MicroLabel>
         <div style={{ marginTop: 'var(--s-3)' }}>
@@ -251,6 +252,7 @@ function QuantityAdjust({
           />
         </div>
       </div>
+      ) : null}
       <form
         className={styles.exact}
         onSubmit={(e: FormEvent) => {
@@ -317,7 +319,7 @@ function HistoryRow({
     try {
       const result = await submitAdjustment(
         item.id,
-        { delta: -row.delta, reason: 'correction', note: `Undo of adjustment ${row.id}` },
+        { delta: -row.delta, reason: 'correction', note: `Undo of ${row.reason}, ${row.delta < 0 ? '−' : '+'}${fmtQty(Math.abs(row.delta), item.unit)}` },
         item.qty,
       )
       upsert(result.item)

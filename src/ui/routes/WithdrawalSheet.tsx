@@ -4,7 +4,7 @@ import { fmtAmt, fmtQty } from '@core/index'
 import type { Level, WithdrawalLine, WithdrawalPlan } from '@core/index'
 import { api } from '../api/client'
 import { Button, Icon, LevelButtons, SectionHead, Sheet, Spacer, useToast } from '../components'
-import { clearCookSession, readCookSession, usePantry } from '../data'
+import { clearCookSession, readCookSession, readTonight, setTonight, usePantry } from '../data'
 import { errorMessage, trimNumber } from '../lib/labels'
 import page from './page.module.css'
 import styles from './WithdrawalSheet.module.css'
@@ -78,6 +78,7 @@ function Withdrawal({ onClose, recipeId, title, servings, clientId }: Omit<Props
     // Only this recipe's own session ends here. Cooking it already, from the recipe page, must
     // not wipe a cook in progress for something else.
     if (readCookSession()?.recipeId === recipeId) clearCookSession()
+    if (readTonight() === recipeId) setTonight(null)
     navigate(`/recipes/${encodeURIComponent(recipeId)}`, { replace: true })
   }
 

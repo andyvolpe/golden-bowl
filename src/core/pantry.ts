@@ -71,6 +71,7 @@ export function ingredientStatus(
     ingredientPosition: ing.position,
     ingredientName: ing.name,
     optional: ing.optional,
+    itemName: item?.name ?? null,
   }
   if (!item) return { ...base, status: 'untracked', shortfall: null, unit: null, manual: false }
   const st = status(item)
