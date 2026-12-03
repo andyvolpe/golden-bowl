@@ -1,5 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
-import { checkBearer, createServices, type Services } from '../../src/server/services/index'
+import { checkMcpToken, createServices, type Services } from '../../src/server/services/index'
 import { withDb } from './lib/db'
 import { lookup } from './lib/env'
 import { createMcpServer } from './mcp-server'
@@ -31,7 +31,7 @@ export function createHandler(deps: HandlerDeps) {
     if (req.method !== 'POST') {
       return json({ error: 'method not allowed' }, 405, { allow: 'POST' })
     }
-    if (!checkBearer(req.headers.get('authorization'), token())) {
+    if (!checkMcpToken(req.headers, token())) {
       return json({ error: 'unauthorized' }, 401, { 'www-authenticate': 'Bearer' })
     }
 

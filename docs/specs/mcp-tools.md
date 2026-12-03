@@ -39,7 +39,7 @@ Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add`
 
 ## Transport
 
-Streamable HTTP, stateless: a fresh `McpServer` and `WebStandardStreamableHTTPServerTransport` per request (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). Bearer token from `MCP_TOKEN`, compared timing safe; missing or wrong gives 401 with `WWW-Authenticate: Bearer`. Any method other than `POST` (`GET`, `DELETE`) gives 405 with `Allow: POST`, checked before the bearer so it is the same with or without a token. Tool calls must finish inside Netlify's 60 second limit.
+Streamable HTTP, stateless: a fresh `McpServer` and `WebStandardStreamableHTTPServerTransport` per request (`sessionIdGenerator: undefined`, `enableJsonResponse: true`). Token from `MCP_TOKEN`, presented either as `Authorization: Bearer <token>` or as the bare value in `x-api-key`, compared timing safe; missing or wrong gives 401 with `WWW-Authenticate: Bearer`. Any method other than `POST` (`GET`, `DELETE`) gives 405 with `Allow: POST`, checked before the bearer so it is the same with or without a token. Tool calls must finish inside Netlify's 60 second limit.
 
 ## Connecting
 
@@ -51,8 +51,10 @@ claude mcp add --transport http golden-bowl https://<your-site>.netlify.app/mcp 
 
 Claude apps (web or desktop, then available on mobile): Settings, Connectors, Add custom connector.
 
-- URL: `https://<your-site>.netlify.app/mcp`
+- URL: `https://goldenbowlapp.netlify.app/mcp`
 - Authentication: No sign in
-- Request headers: `Authorization` with value `Bearer <MCP_TOKEN>`
+- Request headers: one header, name `x-api-key`, value the bare `MCP_TOKEN`. The server also
+  takes `Authorization` with value `Bearer <MCP_TOKEN>`, which is what Claude Code sends, but
+  the connector dialog steers `Authorization` toward OAuth, so `x-api-key` is the easier one there.
 
 Request headers is a beta section and may be absent on some accounts. If it is missing, the fallback is OAuth with one pre registered client (a separate ticket); see `docs/research/mcp-connector-auth.md`.

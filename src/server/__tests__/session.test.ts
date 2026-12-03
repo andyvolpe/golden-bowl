@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  checkApiKey,
   checkBearer,
+  checkMcpToken,
   checkPassphrase,
   readCookie,
   sessionCookie,
@@ -37,6 +39,17 @@ describe('session', () => {
     expect(checkBearer('Bearer abd', 'abc')).toBe(false)
     expect(checkBearer('Bearer ab', 'abc')).toBe(false)
     expect(checkBearer(undefined, 'abc')).toBe(false)
+  })
+  it('checkApiKey takes the bare token, checkMcpToken takes either header', () => {
+    expect(checkApiKey('abc', 'abc')).toBe(true)
+    expect(checkApiKey(' abc ', 'abc')).toBe(true)
+    expect(checkApiKey('Bearer abc', 'abc')).toBe(false)
+    expect(checkApiKey(undefined, 'abc')).toBe(false)
+    expect(checkApiKey('abc', '')).toBe(false)
+    expect(checkMcpToken(new Headers({ authorization: 'Bearer abc' }), 'abc')).toBe(true)
+    expect(checkMcpToken(new Headers({ 'x-api-key': 'abc' }), 'abc')).toBe(true)
+    expect(checkMcpToken(new Headers({ 'x-api-key': 'abd' }), 'abc')).toBe(false)
+    expect(checkMcpToken(new Headers(), 'abc')).toBe(false)
   })
   it('builds and reads cookies', () => {
     const c = sessionCookie('tok')

@@ -363,7 +363,10 @@ passphrase on a phone in a kitchen is the kind of friction that gets an app
 abandoned. Every `/api/*` handler verifies the cookie. No registration, no reset
 flow, no user table.
 
-**MCP.** Static bearer token in `MCP_TOKEN`, timing-safe compared. Claude Code
+**MCP.** Static token in `MCP_TOKEN`, timing-safe compared, accepted either as
+`Authorization: Bearer <token>` or as the bare value of an `x-api-key` header (the
+Claude connector dialog's request headers list offers `x-api-key` and reserves
+`Authorization` for OAuth, so the custom connector uses `x-api-key`). Claude Code
 adds it as a header:
 
 ```

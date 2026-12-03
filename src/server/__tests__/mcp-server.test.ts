@@ -165,6 +165,22 @@ describe('mcp handler auth', () => {
     expect(get.status).toBe(405)
   })
 
+  it('accepts the token as x-api-key, the bare value, and rejects a wrong one', async () => {
+    const handler = createHandler({ services: ctx.services, token: 'secret' })
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    const ok = await handler(
+      new Request('http://x/mcp', {
+        method: 'POST',
+        headers: { 'x-api-key': 'secret', 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body,
+      }),
+    )
+    expect(ok.status).toBe(200)
+    expect((await ok.json()).result.tools).toHaveLength(16)
+    const bad = await handler(new Request('http://x/mcp', { method: 'POST', headers: { 'x-api-key': 'Bearer secret' }, body }))
+    expect(bad.status).toBe(401)
+  })
+
   it('answers a JSON tools/list over HTTP', async () => {
     const handler = createHandler({ services: ctx.services, token: 'secret' })
     const res = await handler(

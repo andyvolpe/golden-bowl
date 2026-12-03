@@ -22,6 +22,17 @@ export function checkBearer(header: string | null | undefined, expected: string)
   return m ? safeEqual(m[1]!, expected) : false
 }
 
+/** `x-api-key` header value against the expected MCP token: the bare token, no scheme. */
+export function checkApiKey(header: string | null | undefined, expected: string): boolean {
+  if (!header || !expected) return false
+  return safeEqual(header.trim(), expected)
+}
+
+/** Either way of presenting the MCP token: `Authorization: Bearer <token>` or `x-api-key: <token>`. */
+export function checkMcpToken(headers: Headers, expected: string): boolean {
+  return checkBearer(headers.get('authorization'), expected) || checkApiKey(headers.get('x-api-key'), expected)
+}
+
 const mac = (secret: string, payload: string) =>
   createHmac('sha256', secret).update(payload).digest('hex')
 
