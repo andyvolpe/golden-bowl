@@ -64,6 +64,18 @@ const describeItem = (i: PantryItem) => ({
   level: i.trackingMode === 'level' ? levelFromQty(i.qty) : null,
   package: i.packageUnit ? { unit: i.packageUnit, contains: i.packageContains } : null,
   status: status(i),
+  /** Set when the item is removed from the pantry; restore it with pantry_restore. */
+  archivedAt: i.archivedAt,
+})
+
+/** A shopping line as Claude sends it: the shared shape, with `replace` explained for the tool. */
+const ShoppingLineArg = ShoppingLineInput.extend({
+  replace: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when the quantity is a computed need (from recipe_gaps) rather than something to add: if an open line for the item holds the same unit, its qty becomes the larger of the two instead of the sum, so the need replaces itself when asked again.',
+    ),
 })
 
 const userMessage = (text: string) => ({
@@ -86,14 +98,18 @@ export function createMcpServer(services: Services): McpServer {
     'pantry_list',
     {
       description:
-        'List pantry items with id, name, qty, unit, par, trackingMode, level (for level tracked items), package and stock status, optionally filtered by category, low or out items only, or a name search.',
+        'List pantry items with id, name, qty, unit, par, trackingMode, level (for level tracked items), package and stock status, optionally filtered by category, low or out items only, or a name search. Removed items are left out unless includeArchived is true.',
       inputSchema: {
         category: PantryCategory.optional().describe('Only items in this category.'),
         lowOnly: z.boolean().optional().describe('Only items whose status is low or out.'),
         query: z.string().optional().describe('Case insensitive match on item name or tag.'),
+        includeArchived: z
+          .boolean()
+          .optional()
+          .describe('Also list removed items (archivedAt set), so one can be found and restored with pantry_restore.'),
       },
     },
-    guard(async (a: { category?: PantryCategory; lowOnly?: boolean; query?: string }) =>
+    guard(async (a: { category?: PantryCategory; lowOnly?: boolean; query?: string; includeArchived?: boolean }) =>
       (await services.pantry.list(a)).map(describeItem),
     ),
   )
@@ -244,10 +260,21 @@ export function createMcpServer(services: Services): McpServer {
   server.registerTool(
     'pantry_archive',
     {
-      description: 'Archive a pantry item so it no longer lists. Its ledger history is kept.',
+      description:
+        'Remove a pantry item so it no longer lists. Its ledger history is kept, and pantry_restore undoes it. Writes to a removed item are refused until then.',
       inputSchema: { item: z.string().describe('Pantry item id.') },
     },
     guard(async (a: { item: string }) => describeItem(await services.pantry.archive(a.item))),
+  )
+
+  server.registerTool(
+    'pantry_restore',
+    {
+      description:
+        'Restore a removed pantry item: undoes pantry_archive, so the item lists again and takes adjustments. Its history is kept throughout. Find removed items with pantry_list and includeArchived true.',
+      inputSchema: { item: z.string().describe('Pantry item id.') },
+    },
+    guard(async (a: { item: string }) => describeItem(await services.pantry.restore(a.item))),
   )
 
   server.registerTool(
@@ -270,8 +297,8 @@ export function createMcpServer(services: Services): McpServer {
     'shopping_list_add',
     {
       description:
-        'Add lines to the shopping list. A line with the same name as an open one is merged. Quantity is optional, and the note says why it is needed.',
-      inputSchema: { items: z.array(ShoppingLineInput).min(1) },
+        'Add lines to the shopping list, one line per pantry item. A line with pantryItemId takes the item name and merges into the line already linked to that item, else into the line with the same name. Quantities in the same unit add, or with replace true the larger wins. Quantity is optional, and the note says why it is needed; notes join without repeating.',
+      inputSchema: { items: z.array(ShoppingLineArg).min(1) },
     },
     guard(async (a: { items: ShoppingLineInput[] }) => services.shopping.add(a.items)),
   )

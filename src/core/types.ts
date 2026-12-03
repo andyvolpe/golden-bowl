@@ -82,8 +82,11 @@ const COUNT_UNITS = [
   'sprig',
   'loaf',
   'pkg',
+  'pack',
   'bottle',
+  'carton',
   'dozen',
+  'piece',
 ] as const
 
 /** Mass, volume, and count never interconvert (CLAUDE.md invariant 3). */
@@ -95,12 +98,16 @@ export const UNIT_FAMILIES: Record<'mass' | 'volume' | 'count', readonly string[
 
 const KNOWN_UNITS: ReadonlySet<string> = new Set([...MASS_UNITS, ...VOLUME_UNITS, ...COUNT_UNITS])
 
-const COUNTABLE_ALIASES: ReadonlySet<string> = new Set(['ct', 'each', 'pcs', 'pc', 'piece', 'pieces'])
+const COUNTABLE_ALIASES: ReadonlySet<string> = new Set(['ct', 'each', 'pcs', 'pc'])
+
+/** Plural spellings of count units that arrive as input. `piece` is a unit of its own, so `pieces` is its plural. */
+const UNIT_SINGULARS: Readonly<Record<string, string>> = { pieces: 'piece', packs: 'pack', cartons: 'carton' }
 
 /** Countable: "The bare unit, written as an empty unit... Input `ct` is normalised to it." */
 export function normalizeUnit(u: string): string {
   const s = u.trim().toLowerCase()
-  return COUNTABLE_ALIASES.has(s) ? '' : s
+  if (COUNTABLE_ALIASES.has(s)) return ''
+  return UNIT_SINGULARS[s] ?? s
 }
 
 /** A unit from the known set. Input is normalised first, so 'ct' becomes ''. */
@@ -216,6 +223,17 @@ export const PantryItemPatch = z.object({
   unit: Unit.optional(),
 })
 export type PantryItemPatch = z.infer<typeof PantryItemPatch>
+
+/**
+ * A unit change on a quantity-tracked item: the new unit and what is on hand now, in it.
+ * The service clears par and package (they were in the old unit) and writes one `correction`.
+ */
+export const PantryUnitChange = z.object({
+  unit: Unit,
+  qty: z.number().min(0),
+  clientId: z.string().min(1),
+})
+export type PantryUnitChange = z.infer<typeof PantryUnitChange>
 
 /** Package: "The unit a pantry item is bought and handled in... and how much of the item's base unit one package contains." */
 export const Package = z.object({
@@ -337,6 +355,8 @@ export const ShoppingLineInput = z.object({
   unit: Unit.optional(),
   note: z.string().nullable().optional(),
   pantryItemId: z.string().nullable().optional(),
+  /** A computed need replaces itself: when the open line's unit matches, qty becomes the larger of the two rather than the sum. */
+  replace: z.boolean().optional(),
 })
 export type ShoppingLineInput = z.infer<typeof ShoppingLineInput>
 

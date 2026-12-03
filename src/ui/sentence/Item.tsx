@@ -11,10 +11,11 @@ import { api, newClientId } from '../api/client'
 import type { PantryPatch } from '../api/client'
 import { announceShoppingChange, submitAdjustment, useAckCount, usePantry, useResource } from '../data'
 import { useQueue } from '../data/queue'
+import { useToast } from '../components'
 import { cx } from '../lib/cx'
 import { LOCATIONS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
 import { relativeTime } from '../lib/time'
-import { Confirm, Editable, Foot, Head, Layer, Tell, Word, useHour } from './shared'
+import { Editable, Foot, Head, Layer, Tell, Word, useHour } from './shared'
 import styles from './sentence.module.css'
 
 const LEVELS: Level[] = ['full', 'half', 'low', 'out']
@@ -30,8 +31,9 @@ export function Item() {
   const history = useResource(() => api.pantry.history(id), [id])
   const queue = useQueue()
   const [reply, setReply] = useState<ReactNode>(null)
-  const [archiving, setArchiving] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const [unitPick, setUnitPick] = useState<string | null>(null)
+  const [unitText, setUnitText] = useState('')
 
   // History only changes once the queue is acked, so refetch then, not on the tap.
   const acks = useAckCount()
@@ -123,16 +125,44 @@ export function Item() {
     }
   }
 
-  async function archive() {
-    setBusy(true)
+  /** Removal is common and undoable, so there is no dialog: a toast with Undo for six seconds. */
+  async function removeFromPantry() {
+    const it = item!
     try {
-      await api.pantry.archive(item!.id)
-      remove(item!.id)
+      await api.pantry.archive(it.id)
+      remove(it.id)
       navigate('/#pantry', { replace: true })
+      toast(`Removed ${it.name}. Its history stays.`, {
+        undo: async () => {
+          const back = await api.pantry.restore(it.id)
+          upsert(back)
+        },
+      })
     } catch (e) {
       setReply(<>{errorMessage(e)}</>)
-      setBusy(false)
-      setArchiving(false)
+    }
+  }
+
+  /** "Count by stalk instead": one correction row, par and package cleared. */
+  async function changeUnit(unit: string, text: string) {
+    const n = Number(text.trim())
+    if (!Number.isFinite(n) || n < 0) {
+      setReply(<>How many do you have now? A whole number.</>)
+      return
+    }
+    if (isCount(unit) && !Number.isInteger(n)) {
+      setReply(<>Whole numbers for {unit ? pluralUnit(unit, 2) : 'whole ones'}.</>)
+      return
+    }
+    try {
+      const updated = await api.pantry.changeUnit(item!.id, { unit, qty: n, clientId: newClientId() })
+      upsert(updated)
+      refetchHistory()
+      setUnitPick(null)
+      setUnitText('')
+      setReply(<>Now {isCount(unit) ? 'counted' : 'measured'} {unit ? `by the ${unit}` : 'one by one'}. Set a par if you want it to count as low.</>)
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
     }
   }
 
@@ -141,6 +171,18 @@ export function Item() {
     announceShoppingChange()
     setReply(<>On the list.</>)
   }
+
+  // Units a cook counts this kind of thing in, offered for an item held in g or ml.
+  const countWords: { unit: string; word: string }[] = (
+    item.category === 'produce'
+      ? ['stalk', '', 'head', 'bunch']
+      : item.category === 'meat'
+        ? ['pack', 'slice', 'piece']
+        : item.category === 'dairy' || item.category === 'pantry' || item.category === 'baking' || item.category === 'breakfast'
+          ? ['pack', 'carton', 'can', 'jar', 'bottle', 'bag', 'box']
+          : ['', 'pack', 'bag', 'box']
+  ).map((u) => ({ unit: u, word: u ? `by the ${u}` : 'one by one' }))
+  const offerCounts = !isLevel && (item.unit === 'g' || item.unit === 'ml')
 
   const restocks =
     pkgSize === null || isLevel
@@ -207,6 +249,9 @@ export function Item() {
             </>
           )}
         </p>
+        <p className={styles.hints}>
+          <Word onClick={() => void removeFromPantry()}>remove from pantry</Word>
+        </p>
       </section>
 
       <Tell
@@ -271,14 +316,52 @@ export function Item() {
             </>
           )}
         </p>
+        {offerCounts ? (
+          <p className={styles.runQuiet}>
+            Count it instead:{' '}
+            {countWords.map((c, k) => (
+              <span key={c.unit || 'each'}>
+                {k > 0 ? <span className={styles.dot}> · </span> : null}
+                <Word onClick={() => { setUnitPick(c.unit); setUnitText(''); setReply(null) }}>{c.word}</Word>
+              </span>
+            ))}
+            <span className={styles.dot}> · </span>
+            <Word onClick={() => { setUnitPick('other'); setUnitText(''); setReply(null) }}>another unit</Word>.
+            {unitPick !== null ? (
+              <form
+                className={styles.dayForm}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (unitPick === 'other') {
+                    const m = /^([a-z]+)\s+(\d+(?:\.\d+)?)$/.exec(unitText.trim().toLowerCase())
+                    if (!m) {
+                      setReply(<>Say the unit then the count, such as can 4.</>)
+                      return
+                    }
+                    void changeUnit(m[1]!, m[2]!)
+                  } else void changeUnit(unitPick, unitText)
+                }}
+              >
+                <input
+                  className={styles.dayInput}
+                  aria-label={unitPick === 'other' ? 'Unit and count' : 'How many you have now'}
+                  placeholder={unitPick === 'other' ? 'unit and count, such as can 4' : `How many ${unitPick ? pluralUnit(unitPick, 2) : 'whole ones'} do you have now?`}
+                  inputMode={unitPick === 'other' ? 'text' : 'numeric'}
+                  value={unitText}
+                  autoFocus
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  onChange={(e) => setUnitText(e.target.value)}
+                />
+              </form>
+            ) : null}
+          </p>
+        ) : null}
         <p className={styles.runQuiet}>
           <Word onClick={() => void putOnList()}>Add to list</Word>
           <span className={styles.dot}> · </span>
-          {archiving ? (
-            <Confirm question="Archive this item? Its history stays." yes="Archive" onYes={() => void archive()} onNo={() => setArchiving(false)} busy={busy} />
-          ) : (
-            <Word onClick={() => setArchiving(true)}>Archive</Word>
-          )}
+          <Word onClick={() => void removeFromPantry()}>Remove from pantry</Word>
+          <span className={styles.muted}>, its history stays and recipes still name it.</span>
         </p>
       </section>
 

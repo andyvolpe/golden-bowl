@@ -7,6 +7,11 @@ needed, is a parameter.
 
 ## units.ts
 
+The count family (`UNIT_FAMILIES.count` in `types.ts`) is what a cook counts: the bare unit `''`
+(each), `clove`, `bunch`, `bag`, `box`, `jar`, `loaf`, `bottle`, `pack`, `pkg`, `head`, `stalk`,
+`slice`, `sprig`, `can`, `carton`, `dozen`, `piece`. Each has a plural for display. Input `ct`,
+`each`, `pc`, `pcs` normalise to the bare unit; `pieces`, `packs`, `cartons` to their singular.
+
 - `family(unit: string): 'mass' | 'volume' | 'count' | null`
 - `isCount(unit: string): boolean`
 - `isCountUnit(unit: string): boolean`
@@ -25,10 +30,25 @@ needed, is a parameter.
   null renders as "to taste". Volume in tsp, tbsp, cup renders as cook's fractions
   ("1/2", "1 1/4", "2/3"). Metric mass and volume render as decimals with the unit. Count
   renders as a whole number with the unit name pluralised when not bare.
+- `pluralUnit(unit: string, count: number): string`
+  The count unit's name, pluralised when the count is not exactly one (`cloves`, `loaves`,
+  `cartons`, `pieces`; `dozen` stays `dozen`).
 - `fmtQty(qty: number, unit: string): string`
   Tabular variant for the quantity column: no fractions, fixed precision, unit suffix.
-  Count-family quantities render with no decimals (2.4 bag is "2 bag"); level items are
+  Count-family quantities render with no decimals (2.4 bag is "2 bags"); level items are
   never shown through it.
+
+## shopping.ts
+
+- `buyable(shortfall: number | null, unit: string, pkg: { unit: string, contains: number | null } | null): { qty: number | null, unit: string, note: string | null }`
+  A shortfall in the item unit, as an amount a shop sells. A null shortfall gives
+  `{ qty: null, unit: '', note: 'check how much' }`: the owner is asked, never guessed for. A
+  package whose `contains` is in the item unit gives whole packages, `ceil(shortfall / contains)`,
+  in the package unit, with the exact need in the note through `fmtQty` (`about 3493 g`). A
+  package whose unit equals the item unit (bags of chips held by the bag) is not a conversion and
+  takes the count rule. A count rounds up to a whole (invariant 4). `g` rounds up to the next 50
+  under 500 and 100 at or above; `ml` to 100 under 1000 and 250 at or above; note null in those
+  cases. Any other unit passes through unchanged. Float dust under 1e-9 is not a fraction.
 
 ## scaling.ts
 
@@ -115,6 +135,14 @@ needed, is a parameter.
 ## slug.ts
 
 - `slugify(name: string): string` lowercase ASCII, hyphens, no leading or trailing hyphen.
+
+## types.ts, the shapes added for the item page and the list
+
+- `PantryUnitChange = { unit: Unit, qty: number, clientId: string }`
+  The body of a unit change: the new unit and what is on hand now, in it. The service clears par
+  and package (both were in the old unit) and writes one `correction`.
+- `ShoppingLineInput` carries `replace?: boolean`: a computed need replaces itself. When the open
+  line's unit matches, qty becomes the larger of the two rather than the sum.
 
 ## index.ts
 

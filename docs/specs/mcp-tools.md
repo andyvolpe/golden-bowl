@@ -6,9 +6,11 @@ Every tool returns a text block holding the JSON result (and the same object und
 
 ## Tools
 
+Seventeen tools: seven that read, seven that write, three for the dinner calendar.
+
 | Tool | Input | Output |
 | --- | --- | --- |
-| `pantry_list` | `category?`, `lowOnly?`, `query?` | Array of items: `id, name, category, location, qty, unit, par, trackingMode, level (level items, else null), package ({unit, contains} or null), status` |
+| `pantry_list` | `category?`, `lowOnly?`, `query?`, `includeArchived?` | Array of items: `id, name, category, location, qty, unit, par, trackingMode, level (level items, else null), package ({unit, contains} or null), status, archivedAt`. Removed items are left out unless `includeArchived` is true |
 | `pantry_history` | `item` (id), `limit?` | Adjustment rows, newest first: `delta, unit, reason, source, note, clientId, at` |
 | `recipe_list` | `category?`, `query?` | `id, title, subtitle, category, servings, timeTotal, timeLabel, tags, origin` |
 | `recipe_get` | `id` | Full recipe with ingredients and steps |
@@ -17,20 +19,21 @@ Every tool returns a text block holding the JSON result (and the same object und
 | `cook_log_list` | `since?` (ISO), `limit?` | Cook log entries, newest first |
 | `pantry_add` | `name, category, location?, trackingMode?, unit?, qty?, par?, level?, packagesOnHand?, packageUnit?, packageContains?` | `{ item, adjustment, assumption }`; `assumption` is the note when a typical package size was used or a count was rounded. Giving `level` without `trackingMode` makes the item level tracked; a level item with no known package gets a default package name (`jar` for spice and condiment, else `package`) and no contents |
 | `pantry_adjust` | `item`, exactly one of `delta` / `qty` / `level`, `reason`, `note?`, `clientId?` | `{ item, adjustment, duplicate }`; a repeated `clientId` writes nothing |
-| `pantry_archive` | `item` | The archived item; ledger kept |
+| `pantry_archive` | `item` | The removed item (`archivedAt` set); ledger kept. It leaves `pantry_list` and takes no writes until restored |
+| `pantry_restore` | `item` | The item with `archivedAt` null; undoes `pantry_archive` and keeps the history. An unknown id is an `isError` result |
 | `recipe_save` | `recipe` (RecipeInput) | `{ id, url, warnings }`; `url` is `${PUBLIC_URL or URL}/recipes/${id}`, relative if neither is set. Origin defaults to `claude` when omitted (an explicit `manual` or `imported` is kept) |
-| `shopping_list_add` | `items[]` of `{ name, qty?, unit?, note?, pantryItemId? }` | The resulting lines |
+| `shopping_list_add` | `items[]` of `{ name, qty?, unit?, note?, pantryItemId?, replace? }` | The resulting lines, one per pantry item. A line with `pantryItemId` takes the item's name and merges into the line already linked to that item, else into the line with the same name. Quantities in the same unit add; with `replace` true the larger wins, so a computed need (from `recipe_gaps`) replaces itself when asked again rather than adding. Notes join with `; ` and never repeat |
 | `shopping_list_clear` | `ids?` | `{ cleared }`; with no ids, clears lines marked bought |
 | `dinner_list` | `from?`, `to?` (YYYY-MM-DD, inclusive; default the seven days behind and ahead of today by the UTC clock) | `Dinner[]` in date order: `date, recipeId, title, servings, note, updatedAt` |
 | `dinner_set` | `date`, `recipeId?`, `servings?`, `note?` (a recipe or a note is required) | The `Dinner`; replaces the date. An unknown recipe id is an `isError` result |
 | `dinner_clear` | `date` | `{ cleared }` |
 
-Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add` always mints; `pantry_adjust` accepts `clientId`). This is deliberate: the REST transport never mints ids, but a chat tool call is never queued or replayed. Quantities for quantity-tracked items in a count-family unit must be whole, so a fractional `delta` or `qty` comes back as an `isError` result. Typed service errors (not found, bad request, conflict) come back as `isError` results carrying the message. Any negative adjustment that lands an item at or below par adds its shopping line, whatever the reason.
+Writes mint a `mcp-<uuid>` client id when Claude does not pass one (`pantry_add` always mints; `pantry_adjust` accepts `clientId`). This is deliberate: the REST transport never mints ids, but a chat tool call is never queued or replayed. Quantities for quantity-tracked items in a count-family unit must be whole, so a fractional `delta` or `qty` comes back as an `isError` result. Typed service errors (not found, bad request, conflict) come back as `isError` results carrying the message. An adjustment to a removed item is refused with `Pantry item is removed: <name>. Restore it first (pantry_restore).` Any negative adjustment that lands an item at or below par adds its shopping line, whatever the reason.
 
 ## Resources
 
 - `recipe://{id}`: the recipe as markdown (`text/markdown`).
-- `pantry://current`: plain text snapshot grouped by category, one line per non archived item: `name: qty unit (status)`, or `name: level` for level items.
+- `pantry://current`: plain text snapshot grouped by category, one line per item not removed: `name: qty unit (status)`, or `name: level` for level items.
 
 ## Prompts
 

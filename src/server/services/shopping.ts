@@ -6,6 +6,15 @@ import { applyAdjustment, type AdjustResult } from './pantry'
 import { BadRequest, NotFound } from './errors'
 import { toShoppingLine } from './shared'
 
+/** Join two notes with "; ", skipping an empty one and a part the first already carries. */
+function joinNotes(a: string | null | undefined, b: string | null | undefined): string | null {
+  const parts = (a ?? '').split('; ').map((s) => s.trim()).filter(Boolean)
+  for (const p of (b ?? '').split('; ').map((s) => s.trim()).filter(Boolean)) {
+    if (!parts.includes(p)) parts.push(p)
+  }
+  return parts.length ? parts.join('; ') : null
+}
+
 export function createShoppingService(db: Db) {
   return {
     /** Open lines by default, oldest first. */
@@ -18,34 +27,61 @@ export function createShoppingService(db: Db) {
       return rows.map(toShoppingLine)
     },
 
-    /** Upsert by slug of the name. Quantities merge when both are present and the unit matches. */
+    /**
+     * One line per pantry item. A line with a pantryItemId takes the item's name and merges into
+     * the line already linked to that item, else into the line with the same slug. Quantities in
+     * the same unit add; with `replace` the larger wins (a computed need replaces itself). Notes
+     * join with "; " and never repeat.
+     */
     async add(lines: ShoppingLineInput[]): Promise<ShoppingLine[]> {
       const parsed = lines.map((l) => ShoppingLineInput.parse(l))
       return db.transaction(async (t) => {
         const tx = t as unknown as Db
         const out: ShoppingLine[] = []
         for (const l of parsed) {
-          const id = slugify(l.name)
           const unit = l.unit ?? ''
-          const [existing] = await tx.select().from(shoppingList).where(eq(shoppingList.id, id))
+          const pantryItemId = l.pantryItemId ?? null
+          let name = l.name
+          if (pantryItemId) {
+            const [item] = await tx.select().from(pantryItems).where(eq(pantryItems.id, pantryItemId))
+            if (!item) throw new NotFound(`Pantry item not found: ${pantryItemId}`)
+            name = item.name
+          }
+
+          // An open line linked to the item first, then any line with the same slug.
+          let existing = pantryItemId
+            ? (
+                await tx
+                  .select()
+                  .from(shoppingList)
+                  .where(eq(shoppingList.pantryItemId, pantryItemId))
+                  .orderBy(asc(shoppingList.done), asc(shoppingList.addedAt))
+                  .limit(1)
+              )[0]
+            : undefined
+          if (!existing) {
+            ;[existing] = await tx.select().from(shoppingList).where(eq(shoppingList.id, slugify(name)))
+          }
+
           if (!existing) {
             const [row] = await tx
               .insert(shoppingList)
               .values({
-                id,
-                name: l.name,
+                id: slugify(name),
+                name,
                 qty: l.qty ?? null,
                 unit,
                 note: l.note ?? null,
-                pantryItemId: l.pantryItemId ?? null,
+                pantryItemId,
               })
               .returning()
             out.push(toShoppingLine(row!))
             continue
           }
+
           let qty = existing.qty
           let eunit = existing.unit
-          let note = l.note ?? existing.note
+          let note = existing.done ? (l.note ?? existing.note) : joinNotes(existing.note, l.note)
           if (existing.done) {
             qty = l.qty ?? null
             eunit = unit
@@ -54,25 +90,25 @@ export function createShoppingService(db: Db) {
               qty = l.qty
               eunit = unit
             } else if (existing.unit === unit) {
-              qty = existing.qty + l.qty
+              qty = l.replace ? Math.max(existing.qty, l.qty) : existing.qty + l.qty
             } else {
-              const extra = `+ ${l.qty} ${unit}`.trim()
-              note = note ? `${note}; ${extra}` : extra
+              note = joinNotes(note, `+ ${l.qty} ${unit}`.trim())
             }
           }
           const [row] = await tx
             .update(shoppingList)
             .set({
+              ...(pantryItemId ? { name } : {}),
               qty,
               unit: eunit,
               note,
-              pantryItemId: l.pantryItemId ?? existing.pantryItemId,
+              pantryItemId: pantryItemId ?? existing.pantryItemId,
               done: false,
               // An owner or Claude adding the line claims it.
               autoAdded: false,
               ...(existing.done ? { addedAt: new Date() } : {}),
             })
-            .where(eq(shoppingList.id, id))
+            .where(eq(shoppingList.id, existing.id))
             .returning()
           out.push(toShoppingLine(row!))
         }

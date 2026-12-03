@@ -42,6 +42,9 @@ export const timeLine = (now: Date) =>
 
 /* ---- words for things ---- */
 
+/** What a day or a recipe is short, counted in ingredients so it never reads as servings. */
+export const shortFlag = (n: number) => (n === 1 ? '1 ingredient short' : `${n} ingredients short`)
+
 export const gapName = (g: Gap) => (g.itemName ?? g.ingredientName.split(',')[0] ?? g.ingredientName).toLowerCase()
 export const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 export const rlink = (r: { id: string }) => `/recipes/${encodeURIComponent(r.id)}`
@@ -64,9 +67,18 @@ export function Layer({ field, children, wide }: { field: Field; children: React
     const el = meta ?? Object.assign(document.createElement('meta'), { name: 'theme-color' })
     if (!meta) document.head.appendChild(el)
     el.content = field.bg
-  }, [field.bg])
+    // The toast lives outside the layer, so the field's colours are set on the root too.
+    const root = document.documentElement.style
+    root.setProperty('--f-bg', field.bg)
+    root.setProperty('--f-ink', field.ink)
+    root.setProperty('--f-ink3', field.ink3)
+    root.setProperty('--f-rule', field.rule)
+    root.setProperty('--f-accent', field.accent)
+  }, [field])
+  // The head draws a rule under itself once the page has scrolled.
+  const [scrolled, setScrolled] = useState(false)
   return (
-    <div className={styles.layer} style={style}>
+    <div className={styles.layer} style={style} data-scrolled={scrolled || undefined} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)}>
       <div className={cx(styles.column, wide && styles.columnWide)}>{children}</div>
     </div>
   )

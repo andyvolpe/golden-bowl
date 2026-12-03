@@ -1,31 +1,53 @@
+/* The toast: one serif line above the foot, in the field's colours, with an undo word when there is one. */
 .region {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 16px);
-  transform: translateX(-50%);
-  z-index: 50;
+  left: 0;
+  right: 0;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 20px;
   pointer-events: none;
 }
 
 .toast {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 16px;
-  border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--paper);
-  white-space: nowrap;
-  animation: in var(--dur) var(--ease);
+  pointer-events: auto;
+  max-width: 36ch;
+  margin: 0;
+  padding: 10px 18px;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--f-ink, var(--ink));
+  background: var(--f-bg, var(--paper));
+  border: 1px solid var(--f-rule, var(--rule));
+  border-radius: 2px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  text-wrap: balance;
+  animation: in 220ms ease;
 }
-.icon { color: var(--moss); flex: none; }
-.clay .icon { color: var(--out); }
+.clay { color: var(--f-accent, var(--out)); }
+
+.undo {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--f-accent, var(--moss));
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
 
 @keyframes in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 
-@media (min-width: 900px) {
-  .region { bottom: 28px; left: calc(50% + var(--rail) / 2); }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
 }

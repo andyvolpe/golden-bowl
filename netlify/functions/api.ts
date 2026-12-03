@@ -7,6 +7,7 @@ import {
   PantryCategory,
   PantryItemInput,
   PantryItemPatch,
+  PantryUnitChange,
   RecipeCategory,
   RecipeInput,
   ShoppingLineInput,
@@ -116,6 +117,11 @@ async function route(
       return json(await s.pantry.update(b!, patch, { clientId, source: 'ui' }))
     }
     if (n === 3 && b && c === 'archive' && m === 'POST') return json(await s.pantry.archive(b))
+    if (n === 3 && b && c === 'restore' && m === 'POST') return json(await s.pantry.restore(b))
+    if (n === 3 && b && c === 'unit' && m === 'POST') {
+      const body = await parseJson(req, PantryUnitChange)
+      return json(await s.pantry.changeUnit(b, { ...body, source: 'ui' }))
+    }
     if (n === 3 && b && c === 'history' && m === 'GET') {
       return json(await s.pantry.history(b, query(url, 'limit', posInt)))
     }

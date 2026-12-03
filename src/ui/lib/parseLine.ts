@@ -1,7 +1,7 @@
 import { UNIT_FAMILIES, isCount, normalizeUnit } from '@core/index'
 
 const KNOWN_UNITS = new Set([...UNIT_FAMILIES.mass, ...UNIT_FAMILIES.volume, ...UNIT_FAMILIES.count])
-const COUNT_ALIASES = ['ct', 'each', 'pcs', 'pc', 'piece', 'pieces']
+const COUNT_ALIASES = ['ct', 'each', 'pcs', 'pc']
 
 /** The known unit a word names, '' for count aliases, or null when it is not a unit. */
 function toUnit(word: string): string | null {

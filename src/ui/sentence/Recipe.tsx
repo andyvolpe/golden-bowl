@@ -2,9 +2,9 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { fmtAmt, gaps as computeGaps, readiness, scaleRecipe } from '@core/index'
+import { buyable, fmtAmt, gaps as computeGaps, readiness, scaleRecipe } from '@core/index'
 import { api } from '../api/client'
-import { addDays, announceDinnerChange, announceShoppingChange, dayWord, startCookSession, todayKey, useDinners, usePantry, useResource } from '../data'
+import { addDays, announceDinnerChange, announceShoppingChange, dayWord, startCookSession, todayKey, useDinners, useOpenLines, usePantry, useResource } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage, words } from '../lib/labels'
 import { Confirm, Foot, Head, Layer, Word, gapName, list, useHour } from './shared'
@@ -18,6 +18,7 @@ export function Recipe() {
   const { items, loading } = usePantry()
   const today = todayKey()
   const { dinners } = useDinners(today, addDays(today, 6))
+  const openLines = useOpenLines()
   const [servings, setServings] = useState<number | null>(null)
   const [reply, setReply] = useState<ReactNode>(null)
   const [deleting, setDeleting] = useState(false)
@@ -25,7 +26,8 @@ export function Recipe() {
   const r = recipe.data
   const n = servings ?? r?.servings ?? 0
   const scaled = useMemo(() => (r ? scaleRecipe(r, n) : null), [r, n])
-  const gaps = useMemo(() => (r && !loading ? computeGaps(r, items, n) : null), [r, items, n, loading])
+  const live = useMemo(() => items.filter((i) => !i.archivedAt), [items])
+  const gaps = useMemo(() => (r && !loading ? computeGaps(r, live, n) : null), [r, live, n, loading])
   const state = gaps ? readiness(gaps) : null
   const amountOf = new Map((scaled?.ingredients ?? []).map((i) => [i.position, i.amount]))
   const gapOf = new Map((gaps ?? []).map((g) => [g.ingredientPosition, g]))
@@ -69,14 +71,22 @@ export function Recipe() {
       setReply(<>{errorMessage(e)}</>)
     }
   }
+  // Every short line already open on the list, by pantry item: the add word steps aside.
+  const onList = short.length > 0 && short.every((g) => g.pantryItemId && openLines.some((l) => l.pantryItemId === g.pantryItemId))
   async function putMissing() {
-    const lines = short.map((g) => ({
-      name: g.itemName ?? g.ingredientName,
-      qty: g.manual ? null : g.shortfall,
-      unit: g.manual || g.unit === null ? '' : g.unit,
-      note: `For ${r!.title}`,
-      pantryItemId: r!.ingredients.find((i) => i.position === g.ingredientPosition)?.pantryItemId ?? null,
-    }))
+    const lines = short.map((g) => {
+      const item = g.pantryItemId ? live.find((i) => i.id === g.pantryItemId) : undefined
+      const pkg = item?.packageUnit ? { unit: item.packageUnit, contains: item.packageContains } : null
+      const b = buyable(g.manual ? null : g.shortfall, g.unit ?? '', pkg)
+      return {
+        name: g.itemName ?? g.ingredientName,
+        qty: b.qty,
+        unit: b.unit,
+        note: [b.note, `For ${r!.title}`].filter(Boolean).join('; '),
+        pantryItemId: g.pantryItemId,
+        replace: true,
+      }
+    })
     await api.shopping.add(lines)
     announceShoppingChange()
     setReply(<>{short.length === 1 ? 'It is' : `All ${short.length} are`} on the list.</>)
@@ -140,7 +150,7 @@ export function Recipe() {
               : state.state === 'short'
                 ? `Short ${list(short.map(gapName))}.`
                 : `Probably fine. ${state.unknown[0] ? `Check the ${gapName(state.unknown[0])}.` : ''}`}{' '}
-          {short.length ? <Word onClick={() => void putMissing()}>Add {short.length === 1 ? 'it' : 'missing'} to list</Word> : null}
+          {short.length ? onList ? <span className={styles.muted}>On the list.</span> : <Word onClick={() => void putMissing()}>Add {short.length === 1 ? 'it' : 'missing'} to list</Word> : null}
           {reply ? <span className={styles.replyInline}> {reply}</span> : null}
         </p>
         <p className={styles.hints}>

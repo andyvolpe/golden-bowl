@@ -4,6 +4,8 @@
   z-index: 40;
   overflow-y: auto;
   scroll-behavior: smooth;
+  /* Foot jumps and hash scrolls land below the sticky head. */
+  scroll-padding-top: 56px;
   background: var(--f-bg);
   color: var(--f-ink);
   transition: background 600ms ease, color 600ms ease;
@@ -15,11 +17,21 @@
   padding: clamp(28px, 5vh, 56px) clamp(24px, 7vw, 96px) 140px;
 }
 .head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: clamp(40px, 10vh, 112px);
+  min-height: 44px;
+  /* Bleeds to the column edges so the field colour covers scrolled text. */
+  margin: 0 calc(-1 * clamp(24px, 7vw, 96px)) clamp(40px, 10vh, 112px);
+  padding: max(0px, env(safe-area-inset-top, 0px)) clamp(24px, 7vw, 96px) 10px;
+  background: var(--f-bg);
+  border-bottom: 1px solid transparent;
+  transition: background 600ms ease, border-color 200ms ease;
 }
+.layer[data-scrolled] .head { border-bottom-color: var(--f-rule); }
 .time, .caps, .eyebrow {
   font-family: var(--sans);
   font-size: 12px;
@@ -40,7 +52,7 @@
 }
 .quiet:hover { color: var(--f-ink); }
 
-.lead { margin-bottom: clamp(32px, 6vh, 64px); scroll-margin-top: 24px; }
+.lead { margin-bottom: clamp(32px, 6vh, 64px); scroll-margin-top: 8px; }
 .sentence {
   font-family: var(--serif);
   font-variation-settings: "WONK" 0, "SOFT" 60, "opsz" 72;
@@ -139,7 +151,7 @@
 .hints .word:hover { color: var(--f-ink); }
 
 /* ---- the parts, as prose ---- */
-.part { scroll-margin-top: 24px; margin-bottom: clamp(36px, 7vh, 72px); }
+.part { scroll-margin-top: 8px; margin-bottom: clamp(36px, 7vh, 72px); }
 .caps { margin-bottom: 10px; }
 .run, .runQuiet {
   font-family: var(--sans);

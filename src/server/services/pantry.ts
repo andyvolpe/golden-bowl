@@ -7,6 +7,7 @@ import {
   PantryCategory,
   PantryItemInput,
   PantryItemPatch,
+  PantryUnitChange,
   type PantryItem,
   Source,
   TrackingMode,
@@ -42,12 +43,19 @@ function wholeOrBad(qty: number, unit: string, what: string): void {
   }
 }
 
+/** A removed (archived) item takes no writes until it is restored. The glossary word is removed. */
+const removedConflict = (name: string) =>
+  new Conflict(`Pantry item is removed: ${name}. Restore it first (pantry_restore).`)
+
 const AddInput = PantryItemInput.omit({ trackingMode: true }).extend({
   trackingMode: TrackingMode.optional(),
   clientId: z.string().min(1),
   source: Source,
 })
 export type PantryAddInput = z.input<typeof AddInput>
+
+const UnitChangeInput = PantryUnitChange.extend({ source: Source })
+export type PantryUnitChangeInput = z.input<typeof UnitChangeInput>
 
 export type AdjustResult = {
   item: PantryItem
@@ -91,6 +99,7 @@ export async function applyAdjustment(
   }
 
   const row = await lockItem(tx, input.pantryItemId)
+  if (row.archivedAt) throw removedConflict(row.name)
   const current = row.qty
 
   let delta: number
@@ -319,7 +328,7 @@ export function createPantryService(db: Db) {
         }
 
         const row = await lockItem(tx as unknown as Db, id)
-        if (row.archivedAt) throw new Conflict(`Pantry item is archived: ${id}`)
+        if (row.archivedAt) throw removedConflict(row.name)
 
         const set: Partial<typeof pantryItems.$inferInsert> = { updatedAt: new Date() }
         if (patch.name !== undefined) set.name = patch.name
@@ -408,11 +417,74 @@ export function createPantryService(db: Db) {
       })
     },
 
-    /** Archive hides the item from list; the ledger is kept. */
+    /**
+     * Change the unit a quantity-tracked item is held in, typing what is on hand now in the new
+     * unit. One transaction: sets unit and qty, clears par and package (they were in the old unit),
+     * and writes one `correction` in the new unit for the difference. Idempotent on client id.
+     */
+    async changeUnit(id: string, raw: PantryUnitChangeInput): Promise<PantryItem> {
+      const input = UnitChangeInput.parse(raw)
+      return db.transaction(async (t) => {
+        const tx = t as unknown as Db
+        const [prior] = await tx
+          .select()
+          .from(pantryAdjustments)
+          .where(eq(pantryAdjustments.clientId, input.clientId))
+        if (prior) {
+          const [it] = await tx.select().from(pantryItems).where(eq(pantryItems.id, prior.pantryItemId))
+          return toPantryItem(it!)
+        }
+
+        const row = await lockItem(tx, id)
+        if (row.archivedAt) throw removedConflict(row.name)
+        if (row.trackingMode === 'level') {
+          throw new BadRequest(`${row.name} is tracked by level; its unit is its package, so there is no unit to change`)
+        }
+        wholeOrBad(input.qty, input.unit, `Quantity of ${row.name}`)
+
+        const delta = round6(input.qty - row.qty)
+        const note = `unit changed from ${row.unit || 'count'} to ${input.unit || 'count'} (was ${fmtQty(row.qty, row.unit)})`
+        const [updated] = await tx
+          .update(pantryItems)
+          .set({
+            unit: input.unit,
+            qty: input.qty,
+            par: 0,
+            packageUnit: null,
+            packageContains: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(pantryItems.id, id))
+          .returning()
+        await tx.insert(pantryAdjustments).values({
+          pantryItemId: id,
+          delta,
+          unit: input.unit,
+          reason: 'correction',
+          source: input.source,
+          note,
+          clientId: input.clientId,
+        })
+        return toPantryItem(updated!)
+      })
+    },
+
+    /** Archive hides the item from list; the ledger is kept. The owner's word for it is removed. */
     async archive(id: string): Promise<PantryItem> {
       const [row] = await db
         .update(pantryItems)
         .set({ archivedAt: new Date(), updatedAt: new Date() })
+        .where(eq(pantryItems.id, id))
+        .returning()
+      if (!row) throw new NotFound(`Pantry item not found: ${id}`)
+      return toPantryItem(row)
+    },
+
+    /** Undo archive: the item lists again with its history intact. */
+    async restore(id: string): Promise<PantryItem> {
+      const [row] = await db
+        .update(pantryItems)
+        .set({ archivedAt: null, updatedAt: new Date() })
         .where(eq(pantryItems.id, id))
         .returning()
       if (!row) throw new NotFound(`Pantry item not found: ${id}`)

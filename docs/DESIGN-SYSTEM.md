@@ -122,21 +122,30 @@ words. When the line is empty, three or four examples sit there instead.
 Every page is one `Layer` with a `Head` (the time on the left, one quiet link on the
 right: Home, Pantry, Cancel or Back, and a sync word that appears only when a change is
 not saved), then a `lead` (the sentence, the actions, an aside), then parts with caps
-headings, then a `Foot`.
+headings, then a `Foot`. The head sticks to the top of the layer in the field colour, with
+a hairline rule under it once the page has scrolled, so the hour and the way home never
+leave. It carries nothing else and never hides on scroll.
 
 **Home** (`/`). The sentence: tonight's dinner if one is set, else what you can make, or
-what you are mid-way through cooking (Resume · Abandon). Then the input. Then Week: one
+what you are mid-way through cooking (Resume · Abandon). Only dinner recipes are ever
+proposed: a breakfast or a dessert can be set on purpose but Tonight, "or cook" and the
+week never suggest one, and with no dinner recipe in the book the sentence says so. Then
+the input. Then Week: one
 line a day for today and the six days after, the day's word in quiet ink, then the dinner as
-a pressable item with its flag (ready, short 3, unsure) or "nothing yet". Pressing a day opens
-the acts line under it: the three readiest recipes as words, "leftovers of X" (X being the
+a pressable item with its flag (ready, 3 ingredients short, unsure) or "nothing yet". Pressing a day opens
+the acts line under it: the three readiest dinners as words, "leftovers of X" (X being the
 night before's dinner or the latest cook), a short input for a recipe or a note such as "out",
 and Clear. A leftovers day offers "open X" so the recipe is a press away. Under the week, one sentence on what the week is short with
 "Add missing for the week to list", and a quiet "Earlier" that unfolds the seven days behind
-from the cook log. Then List, Pantry, Recipes as prose. The foot reads Tonight · Week ·
+from the cook log. Then List, Pantry, Recipes as prose. A list line reads amount first
+when it links to a pantry item ("2 tomatoes", "3 packs chicken thighs, about 3.5 kg"),
+one line per item. The pantry ends with "Show removed", which lists removed items with
+"● removed" and a Restore word each. The foot reads Tonight · Week ·
 List n · Pantry n · Recipes and underlines the part on screen.
 
 **A recipe** (`/recipes/:id`). The sentence is the title. Under it: Start cooking ·
-Serves 10 · fewer · more, then a sentence on what is short with "Add missing to list".
+Serves 10 · fewer · more, then a sentence on what is short with "Add missing to list",
+which reads "On the list." once every short item has an open line.
 Then a quiet line of days, "Dinner: tonight · tomorrow · Thursday …", each a word that sets
 this recipe for that day at the servings shown; a day already set reads as text with
 "clear". Then edit · delete. Ingredients run in as prose, short
@@ -158,9 +167,14 @@ through the input on Home. The actions: Confirm n · Skip, just log the cook · 
 
 **A pantry item** (`/pantry/:id`). The sentence: "Garlic, 2 cloves." The aside: whether it
 is low and at what. Actions: Used 1 clove · Added 1 clove · Added a package · All gone,
-or the four level words. The input for a number. "Details" is one line of labelled facts
-(Name, Location, Category, Low at, Package, Unit) with every value an `Editable` word.
-History is lines with "undo" on the right.
+or the four level words, and under them a quiet "remove from pantry". The input for a
+number. "Details" is one line of labelled facts (Name, Location, Category, Low at, Package,
+Unit) with every value an `Editable` word. An item held in g or ml offers "Count it
+instead: by the stalk · one by one · by the head · by the bunch · another unit", words
+chosen by category; pressing one asks "How many stalks do you have now?" and the answer
+is one correction row. Then "Add to list · Remove from pantry, its history stays and
+recipes still name it." Removal has no dialog: the toast says "Removed Celery. Its history
+stays. Undo" for six seconds. History is lines with "undo" on the right.
 
 **Writing a recipe** (`/recipes/new`, `/recipes/:id/edit`). The title is a large input
 styled as the sentence. Under it one sentence of facts with `Editable` words for category,
@@ -182,18 +196,23 @@ A pantry item pressed in the pantry opens `.acts` under it: a line of words bord
 the left by the accent (used 1 · added 1 · all gone · add to list · details · close). A
 list line pressed is bought; bought lines gather in "Bought: …" with Clear.
 
-Flags are words: "0 cloves, out", "1 bunch, low", "short 3", "unsure". The accent colours
-the flagged item, and the word says why.
+Flags are words: "0 cloves, out", "1 bunch, low", "3 ingredients short", "unsure". The
+accent colours the flagged item, and the word says why. A count of what is short always
+names ingredients, so it never reads as servings.
 
 ---
 
 ## 8. Layout and motion
 
 One column, 820px at most, 96px side padding on wide screens and 24px on the phone.
-No grid. The foot is fixed, blurred over the field, 14px of padding plus the safe area.
-Scrolling is smooth; parts have a 24px scroll margin. The only motion is the field's
-600ms colour transition, the 160ms underline on hover, and the clock's slow pulse when
-time is up. `prefers-reduced-motion` turns all of it off.
+No grid. The head is sticky inside the layer, solid field colour, padded for the top safe
+area, no blur. The foot is fixed, blurred over the field, 14px of padding plus the safe
+area. Scrolling is smooth; the layer has a scroll padding the height of the head so a foot
+jump lands under it. The toast is one serif line above the foot in the field's colours,
+with an Undo word when the thing can be undone, six seconds then, three and a half
+otherwise, one at a time. The only motion is the field's 600ms colour transition, the
+160ms underline on hover, the toast's 220ms rise, and the clock's slow pulse when time is
+up. `prefers-reduced-motion` turns all of it off.
 
 ---
 

@@ -47,6 +47,22 @@ _Avoid_: type, kind
 Who made an adjustment: ui, mcp, or seed.
 _Avoid_: actor, origin, author
 
+**Removed**:
+A pantry item taken out of the pantry on purpose. It no longer lists, counts toward a recipe, or takes an adjustment, but its ledger stays and recipes still name it. The owner can show removed items and restore one.
+_Avoid_: archived (the column is still `archivedAt`, the word in copy is removed), deleted, hidden, inactive
+
+**Restore**:
+Bringing a removed pantry item back, as it was.
+_Avoid_: unarchive, undelete, reactivate
+
+**Count unit**:
+A unit a cook counts rather than weighs or measures: each (the empty unit), clove, stalk, slice, head, bunch, piece, and the package words such as pack, can, carton, bag, box, jar, bottle, loaf, dozen. Always whole. Produce, eggs, garlic, bacon and bread are counted; meat and anything baked stay in grams.
+_Avoid_: piece unit, discrete unit, countable (as a noun)
+
+**Unit change**:
+Moving a pantry item to another unit, by stating what is in stock now in the new unit. One correction adjustment records it; par and package are cleared because they were in the old unit. Never a conversion.
+_Avoid_: convert, reunit
+
 ### Recipes
 
 **Recipe**:
@@ -93,8 +109,12 @@ _Avoid_: deduction, auto-deduct
 ### Shopping
 
 **Shopping line**:
-An entry on the shopping list, with an optional quantity and a free-text note.
+An entry on the shopping list, with an optional quantity and a free-text note. One line per pantry item, named by the item when it links to one.
 _Avoid_: item, shopping item, reason (reason belongs to adjustments)
+
+**Buyable amount**:
+A shortfall rounded up to something a shop sells: a whole count, whole packages when the item has a package, otherwise grams or millilitres at a buying step. The exact shortfall stays in the note. A shortfall the app cannot state (another family, no unit) is a line with no quantity and "check how much".
+_Avoid_: rounded quantity, purchase quantity
 
 ### Calendar
 

@@ -205,10 +205,63 @@ describe('pantry.update', () => {
     ).rejects.toThrow(/unit/)
   })
 
-  it('refuses an archived item', async () => {
+  it('refuses a removed item and says how to restore it', async () => {
     await ctx.services.pantry.archive('flour')
-    await expect(ctx.services.pantry.update('flour', { par: 1 }, meta())).rejects.toThrow(/archived/)
+    await expect(ctx.services.pantry.update('flour', { par: 1 }, meta())).rejects.toThrow(
+      'Pantry item is removed: Flour. Restore it first (pantry_restore).',
+    )
     await expect(ctx.services.pantry.update('flour', { par: 1 }, meta())).rejects.toThrow(Conflict)
+  })
+})
+
+describe('pantry.changeUnit', () => {
+  const celery = {
+    id: 'celery', name: 'Celery', qty: 450, unit: 'g', par: 100, category: 'produce' as const,
+    location: 'fridge' as const, tags: [], trackingMode: 'quantity' as const,
+    packageUnit: 'bunch', packageContains: 500, archivedAt: null,
+  }
+  beforeEach(async () => {
+    await ctx.services.pantry.add({ ...celery, clientId: cid(), source: 'seed' })
+  })
+
+  it('sets the unit and qty, clears par and package, and writes exactly one correction with the note', async () => {
+    const item = await ctx.services.pantry.changeUnit('celery', { unit: 'stalk', qty: 6, clientId: cid(), source: 'ui' })
+    expect(item).toMatchObject({ unit: 'stalk', qty: 6, par: 0, packageUnit: null, packageContains: null })
+    const hist = await ctx.services.pantry.history('celery')
+    expect(hist).toHaveLength(2)
+    expect(hist[0]).toMatchObject({ reason: 'correction', delta: -444, unit: 'stalk', source: 'ui' })
+    expect(hist[0]!.note).toBe('unit changed from g to stalk (was 450 g)')
+  })
+
+  it('names the bare unit count in the note and is idempotent on client id', async () => {
+    const clientId = cid()
+    await ctx.services.pantry.changeUnit('celery', { unit: '', qty: 2, clientId, source: 'ui' })
+    const again = await ctx.services.pantry.changeUnit('celery', { unit: 'stalk', qty: 9, clientId, source: 'ui' })
+    expect(again).toMatchObject({ unit: '', qty: 2 })
+    const hist = await ctx.services.pantry.history('celery')
+    expect(hist).toHaveLength(2)
+    expect(hist[0]!.note).toBe('unit changed from g to count (was 450 g)')
+    const back = await ctx.services.pantry.changeUnit('celery', { unit: 'g', qty: 300, clientId: cid(), source: 'ui' })
+    expect(back.qty).toBe(300)
+    expect((await ctx.services.pantry.history('celery'))[0]!.note).toBe('unit changed from count to g (was 2)')
+  })
+
+  it('refuses a fractional count and writes nothing', async () => {
+    await expect(
+      ctx.services.pantry.changeUnit('celery', { unit: 'stalk', qty: 2.5, clientId: cid(), source: 'ui' }),
+    ).rejects.toThrow(BadRequest)
+    expect(await ctx.services.pantry.get('celery')).toMatchObject({ unit: 'g', qty: 450, par: 100, packageUnit: 'bunch' })
+    expect(await ctx.services.pantry.history('celery')).toHaveLength(1)
+  })
+
+  it('refuses a removed item with the restore hint, and an unknown one', async () => {
+    await ctx.services.pantry.archive('celery')
+    await expect(
+      ctx.services.pantry.changeUnit('celery', { unit: 'stalk', qty: 6, clientId: cid(), source: 'ui' }),
+    ).rejects.toThrow('Pantry item is removed: Celery. Restore it first (pantry_restore).')
+    await expect(
+      ctx.services.pantry.changeUnit('nope', { unit: 'stalk', qty: 6, clientId: cid(), source: 'ui' }),
+    ).rejects.toThrow(NotFound)
   })
 })
 
@@ -282,11 +335,32 @@ describe('pantry typed errors', () => {
   })
 })
 
-describe('pantry.archive', () => {
+describe('pantry.archive and restore', () => {
   it('hides the item from list and keeps its history', async () => {
     await ctx.services.pantry.archive('flour')
     expect(await ctx.services.pantry.list()).toHaveLength(0)
     expect(await ctx.services.pantry.list({ includeArchived: true })).toHaveLength(1)
     expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
+  })
+
+  it('refuses an adjustment on a removed item, naming pantry_restore', async () => {
+    await ctx.services.pantry.archive('flour')
+    await expect(
+      ctx.services.pantry.adjust({ pantryItemId: 'flour', clientId: cid(), reason: 'used', source: 'mcp', delta: -1 }),
+    ).rejects.toThrow('Pantry item is removed: Flour. Restore it first (pantry_restore).')
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
+  })
+
+  it('restore round trip: removed, shown with includeArchived, restored, listed again', async () => {
+    await ctx.services.pantry.archive('flour')
+    expect(await ctx.services.pantry.list()).toHaveLength(0)
+    const removed = await ctx.services.pantry.list({ includeArchived: true })
+    expect(removed).toHaveLength(1)
+    expect(removed[0]!.archivedAt).not.toBeNull()
+    const item = await ctx.services.pantry.restore('flour')
+    expect(item.archivedAt).toBeNull()
+    expect(await ctx.services.pantry.list()).toHaveLength(1)
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
+    await expect(ctx.services.pantry.restore('nope')).rejects.toThrow(NotFound)
   })
 })

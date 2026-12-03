@@ -5,14 +5,14 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { mergeShortfalls, readiness } from '@core/index'
+import { buyable, mergeShortfalls, readiness } from '@core/index'
 import type { CookLogEntry, Dinner, Gap } from '@core/index'
 import { api } from '../api/client'
 import type { RecipeSummary } from '../api/client'
-import { addDays, announceDinnerChange, announceShoppingChange, dateKey, dayWord, pastDayWord } from '../data'
+import { addDays, announceDinnerChange, announceShoppingChange, dateKey, dayWord, pastDayWord, usePantry } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
-import { Word, list, rlink } from './shared'
+import { Word, list, rlink, shortFlag } from './shared'
 import styles from './sentence.module.css'
 
 export const WEEK_DAYS = 7
@@ -23,15 +23,20 @@ export function Week({
   today,
   dinners,
   ranked,
+  readiest,
   pantryReady,
 }: {
   today: string
   /** Null while loading. */
   dinners: Dinner[] | null
+  /** Every recipe, for looking a set dinner up. */
   ranked: RecipeSummary[]
+  /** The recipes the week may propose, dinners only, readiest first. */
+  readiest: RecipeSummary[]
   pantryReady: boolean
 }) {
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i)), [today])
+  const { items } = usePantry()
   const byDate = useMemo(() => new Map((dinners ?? []).map((d) => [d.date, d])), [dinners])
   const recipeOf = (d: Dinner | undefined) => (d?.recipeId ? ranked.find((r) => r.id === d.recipeId) ?? null : null)
   const [open, setOpen] = useState<string | null>(null)
@@ -123,13 +128,19 @@ export function Week({
     }
   }
   async function addWeekToList() {
-    const lines = weekShort.map((s) => ({
-      name: s.name,
-      qty: s.shortfall,
-      unit: s.shortfall === null || s.unit === null ? '' : s.unit,
-      note: 'For the week',
-      pantryItemId: s.pantryItemId,
-    }))
+    const lines = weekShort.map((s) => {
+      const item = items.find((i) => i.id === s.pantryItemId)
+      const pkg = item?.packageUnit ? { unit: item.packageUnit, contains: item.packageContains } : null
+      const b = buyable(s.shortfall, s.unit ?? '', pkg)
+      return {
+        name: s.name,
+        qty: b.qty,
+        unit: b.unit,
+        note: [b.note, 'For the week'].filter(Boolean).join('; '),
+        pantryItemId: s.pantryItemId,
+        replace: true,
+      }
+    })
     try {
       await api.shopping.add(lines)
       announceShoppingChange()
@@ -150,7 +161,7 @@ export function Week({
           const r = recipeOf(d)
           const g = gapsFor(d)
           const st = g && pantryReady ? readiness(g) : null
-          const flag = st ? (st.state === 'ready' ? 'ready' : st.state === 'short' ? `short ${st.short.length}` : 'unsure') : ''
+          const flag = st ? (st.state === 'ready' ? 'ready' : st.state === 'short' ? shortFlag(st.short.length) : 'unsure') : ''
           const isOpen = open === key
           return (
             <div key={key} className={styles.day}>
@@ -170,7 +181,7 @@ export function Week({
                     <>
                       {r.title}
                       {d?.servings && d.servings !== r.servings ? <span className={styles.qty}> for {d.servings}</span> : null}
-                      {flag ? <span className={styles.qty}> {flag}</span> : null}
+                      {flag ? <span className={styles.qty}>, {flag}</span> : null}
                       {d?.note ? <span className={styles.muted}>, {d.note}</span> : null}
                     </>
                   ) : d?.note ? (
@@ -184,6 +195,7 @@ export function Week({
                 {isOpen ? (
                   <DayActs
                     ranked={ranked}
+                    readiest={readiest}
                     current={d}
                     recipe={r}
                     leftoversOf={leftoversOf(key)}
@@ -221,6 +233,7 @@ export function Week({
 /** The acts line under a day: readiest recipes as words, a short input, Clear, close. */
 function DayActs({
   ranked,
+  readiest: proposable,
   current,
   recipe,
   leftoversOf,
@@ -231,6 +244,7 @@ function DayActs({
   reply,
 }: {
   ranked: RecipeSummary[]
+  readiest: RecipeSummary[]
   current: Dinner | undefined
   recipe: RecipeSummary | null
   /** What leftovers tonight would be of, when the app can tell. */
@@ -244,7 +258,7 @@ function DayActs({
   const [text, setText] = useState('')
   const q = text.trim().toLowerCase()
   const matches = q.length >= 2 ? ranked.filter((r) => r.title.toLowerCase().includes(q)).slice(0, 4) : []
-  const readiest = ranked.filter((r) => r.id !== recipe?.id).slice(0, 3)
+  const readiest = proposable.filter((r) => r.id !== recipe?.id).slice(0, 3)
   // A leftovers note names its recipe, so the acts line can open it.
   const leftoverMatch = current?.note ? LEFTOVERS.exec(current.note) : null
   const leftoverRecipe = leftoverMatch ? ranked.find((r) => r.title.toLowerCase() === leftoverMatch[1]!.toLowerCase()) ?? null : null

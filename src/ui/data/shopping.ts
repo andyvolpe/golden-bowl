@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import type { ShoppingLine } from '@core/index'
 
 const EVENT = 'gb:shopping-changed'
 
@@ -26,4 +27,24 @@ export function useShoppingCount(dep?: unknown): number {
     }
   }, [dep])
   return count
+}
+
+/** Open lines on the list, for pages that say "on the list". Refreshes on announce. */
+export function useOpenLines(): ShoppingLine[] {
+  const [lines, setLines] = useState<ShoppingLine[]>([])
+  useEffect(() => {
+    let live = true
+    const load = () =>
+      api.shopping
+        .list()
+        .then((xs) => live && setLines(xs.filter((l) => !l.done)))
+        .catch(() => {})
+    load()
+    window.addEventListener(EVENT, load)
+    return () => {
+      live = false
+      window.removeEventListener(EVENT, load)
+    }
+  }, [])
+  return lines
 }

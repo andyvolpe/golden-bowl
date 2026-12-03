@@ -24,7 +24,7 @@ import {
 import { cx } from '../lib/cx'
 import { CATEGORY_ORDER, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
 import { parseLine } from '../lib/parseLine'
-import { Confirm, Foot, Head, Layer, Tell, Word, gapName, ilink, list, rlink, useHashScroll, useHour, whenWord } from './shared'
+import { Confirm, Foot, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, useHashScroll, useHour, whenWord } from './shared'
 import { WEEK_DAYS, Week } from './Week'
 import styles from './sentence.module.css'
 
@@ -45,6 +45,25 @@ export function Home() {
   const [reply, setReply] = useState<ReactNode>(null)
   const [lines, setLines] = useState<ShoppingLine[]>([])
   const [abandoning, setAbandoning] = useState(false)
+  // Removed items are fetched only when asked for; null means not shown.
+  const [removed, setRemoved] = useState<PantryItem[] | null>(null)
+  async function showRemoved() {
+    try {
+      const all = await api.pantry.list({ includeArchived: true })
+      setRemoved(all.filter((i) => i.archivedAt))
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+  }
+  async function restore(item: PantryItem) {
+    try {
+      const back = await api.pantry.restore(item.id)
+      upsert(back)
+      setRemoved((cur) => (cur ? cur.filter((i) => i.id !== item.id) : cur))
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+  }
   useEffect(() => {
     if (shopping.data) setLines(shopping.data)
   }, [shopping.data])
@@ -71,6 +90,8 @@ export function Home() {
     }
     return [...(recipes.data ?? [])].sort((a, b) => rank(a) - rank(b))
   }, [recipes.data])
+  // Tonight proposes dinners only. A breakfast or a dessert is set on purpose, never suggested.
+  const dinnersRanked = useMemo(() => ranked.filter((r) => r.category === 'dinner'), [ranked])
   const planned = tonight?.recipeId ? ranked.find((r) => r.id === tonight.recipeId) ?? null : null
   const plannedServings = planned ? tonight?.servings ?? planned.servings : null
   // The recipe list carries gaps at its own servings; tonight at another count is fetched.
@@ -87,9 +108,9 @@ export function Home() {
   }, [planned, plannedServings])
   const noteOnly = tonight && !planned && tonight.note ? tonight.note : null
   const cooking = session ? ranked.find((r) => r.id === session.recipeId) ?? null : null
-  const first = planned ?? (noteOnly ? undefined : ranked[0])
+  const first = planned ?? (noteOnly ? undefined : dinnersRanked[0])
   const firstState = first ? readiness((planned && tonightGaps) || first.gaps || []) : null
-  const others = ranked.filter((r) => r.id !== first?.id).slice(0, 2)
+  const others = dinnersRanked.filter((r) => r.id !== first?.id).slice(0, 2)
   const open = lines.filter((l) => !l.done)
 
   const start = (r: RecipeSummary) => {
@@ -255,7 +276,7 @@ export function Home() {
             <em>{noteOnly.charAt(0).toUpperCase() + noteOnly.slice(1)}</em> {whenWord(hour).toLowerCase()}.
           </p>
         ) : !first ? (
-          <p className={styles.sentence}>{recipes.loading || dinners === null ? 'Loading.' : 'No recipes yet.'}</p>
+          <p className={styles.sentence}>{recipes.loading || dinners === null ? 'Loading.' : ranked.length ? 'No dinner recipes yet.' : 'No recipes yet.'}</p>
         ) : planned ? (
           <p className={styles.sentence}>
             {whenWord(hour)} is <em>{first.title}</em>
@@ -314,11 +335,11 @@ export function Home() {
             <Word onClick={() => void clearTonight()} className={styles.primary}>
               Clear
             </Word>
-            {ranked.length ? (
+            {dinnersRanked.length ? (
               <span className={styles.else}>
                 {' '}
                 or cook{' '}
-                {ranked.slice(0, 2).map((r, i) => (
+                {dinnersRanked.slice(0, 2).map((r, i) => (
                   <span key={r.id}>
                     {i > 0 ? ' or ' : ''}
                     <Word to={rlink(r)}>{r.title}</Word>
@@ -331,7 +352,7 @@ export function Home() {
         {!first && !noteOnly && !recipes.loading && dinners !== null ? (
           <p className={styles.actions}>
             <Word to="/recipes/new" className={styles.primary}>
-              Add a recipe
+              Add a {ranked.length ? 'dinner' : 'recipe'}
             </Word>
           </p>
         ) : null}
@@ -339,7 +360,7 @@ export function Home() {
 
       <Tell key={tellStart} onTell={tell} reply={reply} suggest={suggestions} examples={EXAMPLES} initial={tellStart} />
 
-      <Week today={today} dinners={dinners} ranked={ranked} pantryReady={!loading} />
+      <Week today={today} dinners={dinners} ranked={ranked} readiest={dinnersRanked} pantryReady={!loading} />
 
       <section id="list" className={styles.part}>
         <h2 className={styles.caps}>List</h2>
@@ -352,8 +373,9 @@ export function Home() {
                 {k > 0 ? <span className={styles.dot}> · </span> : null}
                 <button type="button" className={styles.item} onClick={() => void bought(l)} aria-label={`Bought ${l.name}`}>
                   <span className={styles.box} aria-hidden="true" />
-                  {l.name}
-                  {l.qty !== null ? <span className={styles.qty}> {fmtAmt(l.qty, l.unit)}</span> : null}
+                  {l.qty !== null ? <span className={styles.qty}>{fmtAmt(l.qty, l.unit)} </span> : null}
+                  {l.qty !== null && l.pantryItemId ? l.name.toLowerCase() : l.name}
+                  {l.note && /^about /.test(l.note) ? <span className={styles.muted}>, {l.note.split('; ')[0]}</span> : null}
                 </button>
               </span>
             ))}
@@ -395,6 +417,36 @@ export function Home() {
             </p>
           )
         })}
+        {removed === null ? (
+          <p className={styles.runQuiet}>
+            <Word onClick={() => void showRemoved()}>Show removed</Word>
+          </p>
+        ) : removed.length === 0 ? (
+          <p className={styles.runQuiet}>
+            Nothing removed. <Word onClick={() => setRemoved(null)}>Hide</Word>
+          </p>
+        ) : (
+          <p className={styles.run}>
+            <span className={styles.runHead}>Removed</span>
+            {removed
+              .slice()
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((i, k) => (
+                <span key={i.id} className={styles.inline}>
+                  {k > 0 ? <span className={styles.dot}> · </span> : null}
+                  <span className={cx(styles.item, styles.itemStatic)}>
+                    {i.name}
+                    <span className={styles.qty}> ● removed</span>
+                  </span>{' '}
+                  <Word onClick={() => void restore(i)}>Restore</Word>
+                </span>
+              ))}
+            <span className={styles.inline}>
+              <span className={styles.dot}> · </span>
+              <Word onClick={() => setRemoved(null)}>Hide</Word>
+            </span>
+          </p>
+        )}
       </section>
 
       <section id="recipes" className={styles.part}>
@@ -413,8 +465,8 @@ export function Home() {
                     <Link to={rlink(r)} className={styles.item}>
                       {r.title}
                       <span className={cx(styles.qty, s.state !== 'ready' && styles.flagWord)}>
-                        {' '}
-                        {s.state === 'ready' ? 'ready' : s.state === 'short' ? `short ${s.short.length}` : 'unsure'}
+                        {', '}
+                        {s.state === 'ready' ? 'ready' : s.state === 'short' ? shortFlag(s.short.length) : 'unsure'}
                       </span>
                     </Link>
                   </span>

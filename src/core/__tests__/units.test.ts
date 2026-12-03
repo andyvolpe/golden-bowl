@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assertWhole, conv, family, fmtAmt, fmtQty, isCount, isCountUnit, roundUnit } from '../units'
+import { UNIT_FAMILIES, Unit, normalizeUnit } from '../types'
+import { assertWhole, conv, family, fmtAmt, fmtQty, isCount, isCountUnit, pluralUnit, roundUnit } from '../units'
 
 describe('family', () => {
   it('classifies units', () => {
@@ -10,6 +11,24 @@ describe('family', () => {
     expect(family('furlong')).toBeNull()
     expect(isCount('head')).toBe(true)
     expect(isCount('ml')).toBe(false)
+  })
+
+  it('counts what a cook counts, each with a plural', () => {
+    const counts = ['', 'clove', 'bunch', 'bag', 'box', 'jar', 'loaf', 'bottle', 'pack', 'head', 'stalk', 'slice', 'can', 'carton', 'dozen', 'piece']
+    for (const u of counts) {
+      expect(UNIT_FAMILIES.count, u).toContain(u)
+      expect(family(u), u).toBe('count')
+      expect(Unit.parse(u), u).toBe(u)
+    }
+    expect(pluralUnit('carton', 2)).toBe('cartons')
+    expect(pluralUnit('piece', 2)).toBe('pieces')
+    expect(pluralUnit('pack', 2)).toBe('packs')
+    expect(pluralUnit('stalk', 3)).toBe('stalks')
+    expect(pluralUnit('stalk', 1)).toBe('stalk')
+    expect(fmtQty(3, 'stalk')).toBe('3 stalks')
+    expect(fmtAmt(2, 'piece')).toBe('2 pieces')
+    expect(normalizeUnit('pieces')).toBe('piece')
+    expect(normalizeUnit('each')).toBe('')
   })
 })
 

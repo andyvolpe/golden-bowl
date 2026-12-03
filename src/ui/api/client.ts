@@ -149,6 +149,10 @@ export const api = {
     add: (item: PantryAddBody) => call<AdjustResult>('POST', 'pantry', item),
     update: (itemId: string, patch: PantryPatch) => call<PantryItem>('PATCH', `pantry/${id(itemId)}`, patch),
     archive: (itemId: string) => call<PantryItem>('POST', `pantry/${id(itemId)}/archive`),
+    restore: (itemId: string) => call<PantryItem>('POST', `pantry/${id(itemId)}/restore`),
+    /** Count or measure the item in another unit from now on; one correction row, par and package cleared. */
+    changeUnit: (itemId: string, body: { unit: string; qty: number; clientId: string }) =>
+      call<PantryItem>('POST', `pantry/${id(itemId)}/unit`, body),
     history: (itemId: string, limit?: number) =>
       call<Adjustment[]>('GET', `pantry/${id(itemId)}/history${qs({ limit })}`),
     adjust: (itemId: string, body: AdjustBody) =>

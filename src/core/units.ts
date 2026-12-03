@@ -136,8 +136,11 @@ const PLURALS: Record<string, string> = {
   sprig: 'sprigs',
   loaf: 'loaves',
   pkg: 'pkgs',
+  pack: 'packs',
   bottle: 'bottles',
+  carton: 'cartons',
   dozen: 'dozen',
+  piece: 'pieces',
 }
 
 /** Unit name for a count, pluralised when the count is not exactly one. */

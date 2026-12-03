@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { BadRequest } from '../services/errors'
+import { BadRequest, NotFound } from '../services/errors'
 import { cid, flour, makeTestServices } from './helpers'
 
 type Ctx = Awaited<ReturnType<typeof makeTestServices>>
@@ -61,6 +61,62 @@ describe('shopping', () => {
     await ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'seed' })
     await ctx.services.shopping.add([{ name: 'Flour', pantryItemId: 'flour' }])
     await expect(ctx.services.shopping.markBought('flour', { restock: true })).rejects.toThrow(BadRequest)
+  })
+
+  describe('one line per pantry item', () => {
+    const celery = {
+      id: 'celery', name: 'Celery', qty: 2, unit: 'stalk', par: 4, category: 'produce' as const,
+      location: 'fridge' as const, tags: [], trackingMode: 'quantity' as const,
+      packageUnit: null, packageContains: null, archivedAt: null,
+    }
+    beforeEach(async () => {
+      await ctx.services.pantry.add({ ...celery, clientId: cid(), source: 'seed' })
+    })
+
+    it('names a linked line by the pantry item and merges it into the existing line by slug', async () => {
+      await ctx.services.shopping.add([{ name: 'Celery', qty: 3, unit: 'stalk', note: 'Soup' }])
+      const [line] = await ctx.services.shopping.add([
+        { name: 'celery, finely minced', qty: 2, unit: 'stalk', pantryItemId: 'celery', note: 'Paprikash' },
+      ])
+      expect(line).toMatchObject({ id: 'celery', name: 'Celery', qty: 5, unit: 'stalk', pantryItemId: 'celery', note: 'Soup; Paprikash' })
+      expect(await ctx.services.shopping.get()).toHaveLength(1)
+    })
+
+    it('merges on pantryItemId across two names, before the slug', async () => {
+      await ctx.services.shopping.add([{ name: 'Celery stalks', qty: 1, unit: 'stalk', pantryItemId: 'celery' }])
+      // The line is named by the item and slugged from it. Renaming the item leaves the line's id behind,
+      // so the next linked add can only find it through pantryItemId.
+      await ctx.services.pantry.update('celery', { name: 'Celery hearts' }, { clientId: cid(), source: 'ui' })
+      const [line] = await ctx.services.shopping.add([
+        { name: 'celery, finely minced', qty: 2, unit: 'stalk', pantryItemId: 'celery' },
+      ])
+      expect(line).toMatchObject({ id: 'celery', name: 'Celery hearts', qty: 3, pantryItemId: 'celery' })
+      expect((await ctx.services.shopping.get()).map((l) => l.id)).toEqual(['celery'])
+    })
+
+    it('replace takes the larger, a plain add sums, and the note joins once', async () => {
+      await ctx.services.shopping.add([{ name: 'Celery', qty: 3, unit: 'stalk', pantryItemId: 'celery', note: 'Paprikash' }])
+      const [smaller] = await ctx.services.shopping.add([
+        { name: 'Celery', qty: 2, unit: 'stalk', pantryItemId: 'celery', note: 'Paprikash', replace: true },
+      ])
+      expect(smaller).toMatchObject({ qty: 3, note: 'Paprikash' })
+      const [larger] = await ctx.services.shopping.add([
+        { name: 'Celery', qty: 5, unit: 'stalk', pantryItemId: 'celery', note: 'Paprikash', replace: true },
+      ])
+      expect(larger).toMatchObject({ qty: 5, note: 'Paprikash' })
+      const [summed] = await ctx.services.shopping.add([
+        { name: 'Celery', qty: 2, unit: 'stalk', pantryItemId: 'celery', note: 'Soup' },
+      ])
+      expect(summed).toMatchObject({ qty: 7, note: 'Paprikash; Soup' })
+      const [mismatch] = await ctx.services.shopping.add([
+        { name: 'Celery', qty: 100, unit: 'g', pantryItemId: 'celery', replace: true },
+      ])
+      expect(mismatch).toMatchObject({ qty: 7, unit: 'stalk', note: 'Paprikash; Soup; + 100 g' })
+    })
+
+    it('refuses a line linked to an unknown pantry item', async () => {
+      await expect(ctx.services.shopping.add([{ name: 'Ghost', pantryItemId: 'ghost' }])).rejects.toThrow(NotFound)
+    })
   })
 
   it('clear removes bought lines only', async () => {
