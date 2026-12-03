@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { checkBearer, createServices, type Services } from '../../src/server/services/index'
 import { withDb } from './lib/db'
+import { lookup } from './lib/env'
 import { createMcpServer } from './mcp-server'
 
 type Env = { get(key: string): string | undefined }
@@ -52,8 +53,8 @@ export function createHandler(deps: HandlerDeps) {
     if (typeof s === 'function') return run(await s())
     if (s) return run(s)
     if (deps.withServices) return deps.withServices(run)
-    const url = env().get('NETLIFY_DATABASE_URL')
-    if (!url) throw new Error('NETLIFY_DATABASE_URL is not set')
+    const url = lookup('DATABASE_URL')
+    if (!url) throw new Error('DATABASE_URL is not set')
     return withDb(url, (db) => run(createServices(db)))
   }
 }

@@ -4,15 +4,27 @@ export type Env = {
   APP_PASSPHRASE: string
   SESSION_SECRET: string
   MCP_TOKEN: string
-  NETLIFY_DATABASE_URL: string
+  /** The pooled Neon connection string, as `neon env pull` writes it. */
+  DATABASE_URL: string
 }
 export type EnvName = keyof Env
 
-const ALL: EnvName[] = ['APP_PASSPHRASE', 'SESSION_SECRET', 'MCP_TOKEN', 'NETLIFY_DATABASE_URL']
+const ALL: EnvName[] = ['APP_PASSPHRASE', 'SESSION_SECRET', 'MCP_TOKEN', 'DATABASE_URL']
 
-function lookup(name: string): string | undefined {
+/** Older deployments set the database under Netlify's extension name; read it as a fallback. */
+const ALIASES: Partial<Record<EnvName, string[]>> = { DATABASE_URL: ['NETLIFY_DATABASE_URL'] }
+
+function lookupOne(name: string): string | undefined {
   const fromNetlify = typeof Netlify !== 'undefined' ? Netlify.env.get(name) : undefined
   return fromNetlify ?? process.env[name]
+}
+
+export function lookup(name: EnvName): string | undefined {
+  for (const n of [name, ...(ALIASES[name] ?? [])]) {
+    const v = lookupOne(n)
+    if (v) return v
+  }
+  return undefined
 }
 
 /**

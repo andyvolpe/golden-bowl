@@ -1,0 +1,47 @@
+# Deploying Golden Bowl
+
+One Netlify site built from GitHub `main`, one Neon Postgres database, four environment
+variables. Decided in BOWL-11 on 2 December 2026; see ADR 0002's amendment for why Neon is
+created directly rather than through Netlify.
+
+## Once
+
+1. **Database.** The repo is linked to the owner's Neon project through `.neon` (gitignored)
+   and `neon.ts`. On a fresh machine: `npm i -g neon@latest`, `neon login`, then
+   `neon env pull`, which writes `DATABASE_URL` (pooled, for the app) and
+   `DATABASE_URL_UNPOOLED` (direct, for migrations) into `.env`. `.env` is gitignored and
+   holds the production values for your machine only.
+2. **Passphrase.** Choose the passphrase you will type on the phone and put it on the
+   `APP_PASSPHRASE` line of `.env`. `SESSION_SECRET` and `MCP_TOKEN` are already filled with
+   random values; the MCP token is what you paste into the Claude connector later (BOWL-12).
+3. **Schema and seed.** From the repo root:
+
+   ```bash
+   npm run seed
+   ```
+
+   This applies the migrations in `src/server/db/migrations` and loads `fixtures/`. It is
+   safe to run again; recipes upsert by id and pantry items carry a `seed:` client id.
+4. **Site.** In Netlify, Add new project, Import from an existing project, GitHub, pick
+   `andyvolpe/golden-bowl`. The build command, publish directory and functions folder come
+   from `netlify.toml`. Deploy.
+5. **Environment.** In the site's Environment variables, add `APP_PASSPHRASE`,
+   `SESSION_SECRET`, `MCP_TOKEN` and `DATABASE_URL` from `.env` (or run `npx netlify login`,
+   `npx netlify link`, then `npx netlify env:import .env`, which also carries the harmless
+   `NEON_*` lines). Mark them secret. Trigger a redeploy so the functions pick them up.
+6. **Main only.** Project configuration, Build and deploy, Branches and deploy contexts:
+   production branch `main`, deploy previews none, branch deploys none.
+
+## Every change
+
+Commit to `main` and push. Netlify builds and publishes. A schema change also needs
+`npm run seed` (or any Drizzle migrate) run from your machine against `.env` before the
+push, since the deploy does not run migrations.
+
+## Smoke test
+
+- Open the site on the phone, sign in, open a recipe, adjust a pantry item, see the ledger
+  row under History.
+- `curl -s -X POST https://<site>/mcp -H "Authorization: Bearer $MCP_TOKEN" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+  lists sixteen tools. The Accept header must name both types or the transport answers
+  "Not Acceptable".

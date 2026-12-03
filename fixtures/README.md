@@ -23,7 +23,7 @@ package. The hand assignments of step ingredients live in `STEP_INGREDIENTS` in
 ## Seed
 
 ```
-node --env-file=.env --import tsx scripts/seed.ts   # Neon, needs NETLIFY_DATABASE_URL (npm run seed)
+node --env-file=.env --import tsx scripts/seed.ts   # Neon, needs DATABASE_URL (npm run seed)
 npx tsx scripts/seed-pglite.ts                      # in-memory PGlite, no database needed
 ```
 

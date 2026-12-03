@@ -28,7 +28,7 @@ import { withDb } from './lib/db'
 import { type Env, readEnv } from './lib/env'
 import { HttpError, error, hasSession, json, parseJson, text } from './lib/http'
 
-type ApiEnv = Pick<Env, 'APP_PASSPHRASE' | 'SESSION_SECRET'> & Partial<Pick<Env, 'NETLIFY_DATABASE_URL'>>
+type ApiEnv = Pick<Env, 'APP_PASSPHRASE' | 'SESSION_SECRET'> & Partial<Pick<Env, 'DATABASE_URL'>>
 
 export type HandlerOptions = {
   /** Fixed services (tests). Wins over `withServices`. */
@@ -236,7 +236,7 @@ export function createHandler(opts: HandlerOptions = {}) {
     try {
       const url = new URL(req.url)
       const seg = routePath(url.pathname)
-      const env: ApiEnv = opts.env ?? readEnv(['APP_PASSPHRASE', 'SESSION_SECRET', 'NETLIFY_DATABASE_URL'])
+      const env: ApiEnv = opts.env ?? readEnv(['APP_PASSPHRASE', 'SESSION_SECRET', 'DATABASE_URL'])
 
       if (seg[0] === 'session' && seg.length === 1) {
         if (req.method === 'POST') {
@@ -257,7 +257,7 @@ export function createHandler(opts: HandlerOptions = {}) {
       const run = (s: Services) => route(req, url, seg, s)
       if (opts.services) return await run(opts.services)
       if (opts.withServices) return await opts.withServices(run)
-      const dbUrl = env.NETLIFY_DATABASE_URL ?? readEnv(['NETLIFY_DATABASE_URL']).NETLIFY_DATABASE_URL
+      const dbUrl = env.DATABASE_URL ?? readEnv(['DATABASE_URL']).DATABASE_URL
       return await withDb(dbUrl, (db: Db) => run(createServices(db)))
     } catch (e) {
       return failure(e)
