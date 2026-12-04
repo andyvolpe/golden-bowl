@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { RecipeCategory, fmtAmt, isCount, readiness } from '@core/index'
+import { RecipeCategory, fmtAmt, fmtQty, isCount, pluralUnit, readiness } from '@core/index'
 import type { Gap, PantryItem, ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { RecipeSummary } from '../api/client'
@@ -26,7 +26,7 @@ import {
 } from '../data'
 import { cx } from '../lib/cx'
 import { CATEGORY_ORDER, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
-import { parseLine } from '../lib/parseLine'
+import { matchItem, parseLine } from '../lib/parseLine'
 import { takeLastVisit, traceSentence } from '../lib/trace'
 import { Confirm, Foot, Handoff, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, useHashScroll, useHour, whenWord } from './shared'
 import { WEEK_DAYS, Week } from './Week'
@@ -38,6 +38,14 @@ const EXAMPLES = ['3 lemons', 'cooked the ragu', 'what is low', 'paprika']
 function someNames(xs: ShoppingLine[]): string {
   const names = xs.map((l) => l.name.toLowerCase())
   return names.length > 3 ? `${list(names.slice(0, 2))} and ${names.length - 2} more` : list(names)
+}
+
+
+/** The unit an item is held in, as a cook says it. */
+function unitName(unit: string): string {
+  if (unit === 'g') return 'grams'
+  if (unit === 'ml') return 'millilitres'
+  return unit ? pluralUnit(unit, 2) : 'whole ones'
 }
 
 export function Home() {
@@ -178,6 +186,22 @@ export function Home() {
     }
   }
 
+  /** "5 onions" for an item held in grams: one correction row, par and package cleared. */
+  async function switchUnit(it: PantryItem, unit: string, qty: number) {
+    try {
+      const updated = await api.pantry.changeUnit(it.id, { unit, qty, clientId: newClientId() })
+      upsert(updated)
+      setReply(
+        <>
+          Now {isCount(unit) ? 'counted' : 'measured'}: {quantityText(updated)}{' '}
+          <Word to={ilink(updated)}>{updated.name.toLowerCase()}</Word>. Set a par on its page if you want it to count as low.
+        </>,
+      )
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+  }
+
   /* ---- the one input. Deterministic: the app parses, it does not guess. ---- */
   async function tell(text: string) {
     const t = text.trim()
@@ -206,12 +230,34 @@ export function Home() {
       return
     }
     if (parsed.qty !== null) {
-      const existing = live.find((i) => i.name.toLowerCase() === parsed.name.toLowerCase())
+      const existing = matchItem(live, parsed.name)
+      if (existing && existing.trackingMode === 'level') {
+        setReply(
+          <>
+            <Word to={ilink(existing)}>{existing.name}</Word> is tracked by level. Say full, half, low or out on its page.
+          </>,
+        )
+        return
+      }
       if (existing && (existing.unit === parsed.unit || (isCount(existing.unit) && parsed.unit === ''))) {
         await adjust(existing.id, { delta: parsed.qty, reason: 'restocked' })
         setReply(
           <>
             Added {fmtAmt(parsed.qty, existing.unit)} to <Word to={ilink(existing)}>{existing.name.toLowerCase()}</Word>.
+          </>,
+        )
+        return
+      }
+      if (existing) {
+        // Held in one unit, told in another: the owner says what they have, one word switches it.
+        const { unit, qty } = parsed
+        setReply(
+          <>
+            <Word to={ilink(existing)}>{existing.name}</Word>, held in {unitName(existing.unit)}.{' '}
+            <Word onClick={() => void switchUnit(existing, unit, qty)}>
+              {isCount(unit) ? 'Count' : 'Measure'} {unit ? `by the ${unit}` : 'one by one'} instead, {fmtQty(qty, unit)} on hand
+            </Word>
+            .
           </>,
         )
         return

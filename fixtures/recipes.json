@@ -394,9 +394,9 @@
       {
         "position": 2,
         "name": "yellow onions, finely chopped",
-        "amount": 1100,
-        "unit": "g",
-        "note": "about 4 large",
+        "amount": 4,
+        "unit": "",
+        "note": "large, about 1100 g",
         "optional": false,
         "group": "",
         "pantryItemId": "yellow-onion"
@@ -680,9 +680,9 @@
       {
         "position": 2,
         "name": "yellow onion, finely minced",
-        "amount": 150,
-        "unit": "g",
-        "note": "",
+        "amount": 1,
+        "unit": "",
+        "note": "about 150 g",
         "optional": false,
         "group": "",
         "pantryItemId": "yellow-onion"
@@ -690,9 +690,9 @@
       {
         "position": 3,
         "name": "carrot, finely minced",
-        "amount": 80,
-        "unit": "g",
-        "note": "",
+        "amount": 1,
+        "unit": "",
+        "note": "about 80 g",
         "optional": false,
         "group": "",
         "pantryItemId": "carrot"
@@ -700,9 +700,9 @@
       {
         "position": 4,
         "name": "celery, finely minced",
-        "amount": 100,
-        "unit": "g",
-        "note": "",
+        "amount": 2,
+        "unit": "stalk",
+        "note": "about 100 g",
         "optional": false,
         "group": "",
         "pantryItemId": "celery"

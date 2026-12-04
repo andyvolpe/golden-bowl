@@ -14,6 +14,7 @@ import { useQueue } from '../data/queue'
 import { useToast } from '../components'
 import { cx } from '../lib/cx'
 import { LOCATIONS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
+import { matchItem, unitOf } from '../lib/parseLine'
 import { relativeTime } from '../lib/time'
 import { Editable, Foot, Head, Layer, Tell, Word, useHour } from './shared'
 import styles from './sentence.module.css'
@@ -109,6 +110,31 @@ export function Item() {
       return
     }
     const n = Number(m[2])
+    const tail = (m[3] ?? '').trim()
+    if (tail) {
+      // "5 onions" or "8 stalks" on an item held in grams: the owner says what they have, the unit follows.
+      const [first = '', ...rest] = tail.split(/\s+/)
+      const u = unitOf(first)
+      const unit = u ?? ''
+      const name = (u === null ? [first, ...rest] : rest).join(' ')
+      const namesThis = !name || name === 'whole' || matchItem([item!], name) !== null
+      if (!namesThis) {
+        setReply(<>A number, or a number and a unit, such as 6, +2 or 8 stalks.</>)
+        return
+      }
+      if (isCount(unit) && !Number.isInteger(n)) {
+        setReply(<>Whole numbers for {unit ? pluralUnit(unit, 2) : 'whole ones'}.</>)
+        return
+      }
+      if (unit !== item!.unit) {
+        if (m[1]) {
+          setReply(<>Held in {item!.unit || 'whole ones'}. Say {fmtQty(n, unit)} without the sign to {isCount(unit) ? 'count' : 'measure'} it that way instead.</>)
+          return
+        }
+        await changeUnit(unit, String(n))
+        return
+      }
+    }
     if (isCount(item!.unit) && !Number.isInteger(n)) {
       setReply(<>Whole numbers for {item!.unit || item!.name.toLowerCase()}.</>)
       return
@@ -257,7 +283,7 @@ export function Item() {
       <Tell
         onTell={tell}
         reply={reply}
-        placeholder={isLevel ? 'full, half, low or out' : `Set amount, in ${unitWord}`}
+        placeholder={isLevel ? 'full, half, low or out' : offerCounts ? `Set amount in ${unitWord}, or say how many` : `Set amount, in ${unitWord}`}
         label={`Set the ${isLevel ? 'level' : 'quantity'} of ${item.name}`}
         examples={isLevel ? [] : ['6', '+2', `${MINUS}1`]}
       />

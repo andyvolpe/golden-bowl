@@ -106,7 +106,12 @@ few.
 One input per page, `Tell` in `shared.tsx`, placeholder "Search or add". A hairline under
 it, nothing else. The app parses what you type; it never guesses:
 
-- `3 lemons`, `500 g flour`: adds to the matching pantry item, or makes a new one.
+- `3 lemons`, `500 g flour`: adds to the matching pantry item, or makes a new one. `5 onions`
+  finds Yellow onions, `3 carrots` finds Carrots and not Baby carrots: an exact name first,
+  then the same name in the other number, then the one item whose name ends with the words.
+- `5 onions` for an item still held in grams answers "Yellow onions, held in grams. Count one
+  by one instead, 5 on hand." The word is one correction row, par and package cleared.
+  The same for `2 bags baby carrots`, and for grams typed against a counted item.
 - `cooked the ragu`, `made paprikash`: opens the recipe to settle the pantry.
 - `what is low`: a sentence listing what is low.
 - anything else: finds recipes and pantry items by name, or offers to add a recipe.
@@ -183,7 +188,9 @@ number. "Details" is one line of labelled facts (Name, Location, Category, Low a
 Unit) with every value an `Editable` word. An item held in g or ml offers "Count it
 instead: by the stalk · one by one · by the head · by the bunch · another unit", words
 chosen by category; pressing one asks "How many stalks do you have now?" and the answer
-is one correction row. Then "Add to list · Remove from pantry, its history stays and
+is one correction row. The number input takes the same shortcut: `2 packs` or `5 onions`
+typed on a gram item switches it in one line, so the placeholder on a g or ml item reads
+"Set amount in g, or say how many". Then "Add to list · Remove from pantry, its history stays and
 recipes still name it." Removal has no dialog: the toast says "Removed Celery. Its history
 stays. Undo" for six seconds. History is lines with "undo" on the right.
 

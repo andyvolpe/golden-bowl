@@ -62,6 +62,14 @@ one per pantry item, named by the item, in buyable amounts.
 ## Out of Scope
 
 - Per piece weights and any count to mass conversion (owner chose none).
-- Restating the fixture recipes in counts.
 - Changing the unit over MCP.
 - The Claude and Instacart handoffs, trace and ordered loop (BOWL-16).
+
+## Further Notes
+
+- 4 December 2026: the owner tried four times to get yellow onions out of grams and could not
+  ("Why can't I just say 5 onions"). Produce bought by the item is now seeded as counts (yellow
+  onions, carrots, celery by the stalk, potatoes) and the fixture recipes ask for them in counts
+  with the gram weight kept in the note. The Home line matches "onions" to Yellow onions and
+  offers a one word unit switch when the item is held in another unit; the item page takes
+  "2 packs" or "5 onions" as a unit switch. Restating the fixture recipes in counts left Out of Scope.
