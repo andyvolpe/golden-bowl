@@ -71,5 +71,5 @@ window is the build time either way.
 - Open the site on the phone, sign in, open a recipe, adjust a pantry item, see the ledger
   row under History.
 - `curl -s -X POST https://goldenbowlapp.netlify.app/mcp -H "Authorization: Bearer $MCP_TOKEN" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
-  lists eighteen tools. The Accept header must name both types or the transport answers
+  lists nineteen tools. The Accept header must name both types or the transport answers
   "Not Acceptable".

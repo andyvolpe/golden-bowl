@@ -48,12 +48,12 @@ const bakingRecipe = {
 }
 
 describe('mcp server', () => {
-  it('lists all 18 tools', async () => {
+  it('lists all 19 tools', async () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'pantry_list', 'pantry_history', 'recipe_list', 'recipe_get', 'recipe_gaps',
-        'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive', 'pantry_restore',
+        'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive', 'pantry_restore', 'pantry_change_unit',
         'recipe_save', 'shopping_list_add', 'shopping_list_clear', 'shopping_list_mark',
         'dinner_list', 'dinner_set', 'dinner_clear',
       ].sort(),
@@ -65,6 +65,17 @@ describe('mcp server', () => {
     expect(add.isError).toBeFalsy()
     const list = await call('pantry_list', { query: 'paprika' })
     expect(list.json[0]).toMatchObject({ trackingMode: 'level', level: 'half' })
+  })
+
+  it('changes the unit, clears par, and refuses a fractional count', async () => {
+    await call('pantry_add', { name: 'Onions', category: 'produce', unit: 'g', qty: 900, par: 300 })
+    const changed = await call('pantry_change_unit', { item: 'onions', unit: '', qty: 5 })
+    expect(changed.isError).toBeFalsy()
+    expect(changed.json).toMatchObject({ unit: '', qty: 5, par: 0 })
+    const hist = await call('pantry_history', { item: 'onions' })
+    expect(hist.json[0]).toMatchObject({ reason: 'correction', source: 'mcp', unit: '', delta: -895 })
+    const bad = await call('pantry_change_unit', { item: 'onions', unit: 'head', qty: 1.5 })
+    expect(bad.isError).toBe(true)
   })
 
   it('adjusts by delta and records source mcp', async () => {
@@ -232,7 +243,7 @@ describe('mcp handler auth', () => {
       }),
     )
     expect(ok.status).toBe(200)
-    expect((await ok.json()).result.tools).toHaveLength(18)
+    expect((await ok.json()).result.tools).toHaveLength(19)
     const bad = await handler(new Request('http://x/mcp', { method: 'POST', headers: { 'x-api-key': 'Bearer secret' }, body }))
     expect(bad.status).toBe(401)
   })
@@ -248,7 +259,7 @@ describe('mcp handler auth', () => {
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('application/json')
-    expect((await res.json()).result.tools).toHaveLength(18)
+    expect((await res.json()).result.tools).toHaveLength(19)
   })
 
   it('sets, lists and clears a dinner, refusing an unknown recipe', async () => {

@@ -277,6 +277,25 @@ export function createMcpServer(services: Services): McpServer {
   )
 
   server.registerTool(
+    'pantry_change_unit',
+    {
+      description:
+        'Change the unit a quantity item is held in and state what is on hand now in that unit, for example onions from g to a bare count. Writes one correction row; par and package are cleared because they were in the old unit. Counts are whole. A level item or a removed item is refused. Never convert between units yourself: ask the owner what they have.',
+      inputSchema: {
+        item: z.string().describe('Pantry item id.'),
+        unit: z.string().describe('The new unit: g, ml, a count unit such as stalk or clove, or "" for a bare count.'),
+        qty: z.number().nonnegative().describe('What is on hand now, in the new unit.'),
+        clientId: z.string().optional().describe('Optional idempotency key; repeating it writes nothing new.'),
+      },
+    },
+    guard(async (a: { item: string; unit: string; qty: number; clientId?: string }) =>
+      describeItem(
+        await services.pantry.changeUnit(a.item, { unit: a.unit, qty: a.qty, clientId: a.clientId ?? newClientId(), source: 'mcp' }),
+      ),
+    ),
+  )
+
+  server.registerTool(
     'recipe_save',
     {
       description:

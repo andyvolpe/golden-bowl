@@ -40,7 +40,7 @@ one per pantry item, named by the item, in buyable amounts.
 
 **Counts.** The count family gains `stalk`, `slice`, `head`, `can`, `carton`, `dozen`, `piece` where missing, each with a plural. The bare unit (empty string) stays "each". Display of a countable is the bare number beside the noun, with the unit word only for a subdivision (clove, stalk, slice, pack). Never a decimal on a count. Steps for a count are 1.
 
-**Unit change.** A new pantry service method `changeUnit(id, { unit, qty, clientId, source })` in one transaction: refuses an archived item (Conflict) and a fractional count (invariant 4); sets `unit` and `qty`; clears `par`, `packageUnit` and `packageContains`, since they were in the old unit; writes a `correction` adjustment in the new unit with delta `qty - oldQty` and note `unit changed from g to stalk (was 450 g)`. REST `POST /api/pantry/:id/unit`, body `{ unit, qty, clientId }`. No MCP tool for this yet (owner only). The item page offers it as "Count by stalk instead" style words under Details for a g or ml item (stalk, each, head, bunch, slice, clove, pack chosen by category) and an "Other unit" typed line, each asking "How many do you have now?".
+**Unit change.** A new pantry service method `changeUnit(id, { unit, qty, clientId, source })` in one transaction: refuses an archived item (Conflict) and a fractional count (invariant 4); sets `unit` and `qty`; clears `par`, `packageUnit` and `packageContains`, since they were in the old unit; writes a `correction` adjustment in the new unit with delta `qty - oldQty` and note `unit changed from g to stalk (was 450 g)`. REST `POST /api/pantry/:id/unit`, body `{ unit, qty, clientId }`. Exposed over MCP as `pantry_change_unit` since 4 December 2026, so Claude can fix a unit the owner names in chat. The item page offers it as "Count by stalk instead" style words under Details for a g or ml item (stalk, each, head, bunch, slice, clove, pack chosen by category) and an "Other unit" typed line, each asking "How many do you have now?".
 
 **Dinner scoping.** `Home` ranks `dinner` recipes only for the lead sentence, the "or cook" alternatives and the empty state; `Week` passes the same ranked list to its day picker. The recipe page keeps "Dinner: tonight · tomorrow" on every recipe. The empty state when no dinner is ready names the nearest dinner and its gap; it never widens the category. Week flag copy: `ready`, `N ingredients short` (`1 ingredient short`), `unsure`.
 
@@ -62,7 +62,6 @@ one per pantry item, named by the item, in buyable amounts.
 ## Out of Scope
 
 - Per piece weights and any count to mass conversion (owner chose none).
-- Changing the unit over MCP.
 - The Claude and Instacart handoffs, trace and ordered loop (BOWL-16).
 
 ## Further Notes
