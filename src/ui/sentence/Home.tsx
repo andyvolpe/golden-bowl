@@ -230,7 +230,38 @@ export function Home() {
       return
     }
     if (parsed.qty !== null) {
-      const existing = matchItem(live, parsed.name)
+      let existing = matchItem(live, parsed.name, { suffix: false })
+      if (!existing) {
+        // No live item by that name. A removed Carrots outranks a live Baby carrots, so look at
+        // everything before settling for the suffix match; a removed hit comes back, not a twin.
+        const hit = matchItem(await api.pantry.list({ includeArchived: true }), parsed.name)
+        const gone = hit?.archivedAt ? hit : null
+        if (hit && !hit.archivedAt) existing = hit
+        if (gone) {
+          const res = await api.pantry.add({
+            id: gone.id,
+            name: gone.name,
+            category: gone.category,
+            location: gone.location,
+            tags: gone.tags,
+            clientId: newClientId(),
+            trackingMode: 'quantity',
+            unit: parsed.unit,
+            qty: parsed.qty,
+            par: 0,
+            packageUnit: null,
+            packageContains: null,
+          })
+          upsert(res.item)
+          setRemoved((cur) => (cur ? cur.filter((i) => i.id !== gone.id) : cur))
+          setReply(
+            <>
+              Back in the pantry: {quantityText(res.item)} <Word to={ilink(res.item)}>{res.item.name.toLowerCase()}</Word>.
+            </>,
+          )
+          return
+        }
+      }
       if (existing && existing.trackingMode === 'level') {
         setReply(
           <>
@@ -289,8 +320,8 @@ export function Home() {
     if (rs.length === 0 && ps.length === 0) {
       setReply(
         <>
-          No match for {t}. <Word to={`/recipes/new?title=${encodeURIComponent(t)}`}>Add it as a recipe</Word>, or add a number to
-          put it in the pantry.
+          No match for {t}. To put it in the pantry, say how many, such as 2 {t.toLowerCase()}. Or{' '}
+          <Word to={`/recipes/new?title=${encodeURIComponent(t)}`}>add it as a recipe</Word>.
         </>,
       )
       return

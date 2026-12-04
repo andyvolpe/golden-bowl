@@ -363,4 +363,27 @@ describe('pantry.archive and restore', () => {
     expect(await ctx.services.pantry.history('flour')).toHaveLength(1)
     await expect(ctx.services.pantry.restore('nope')).rejects.toThrow(NotFound)
   })
+
+  it('adding a removed item again brings it back with the new unit and one correction row', async () => {
+    await ctx.services.pantry.archive('flour')
+    const { item, adjustment, duplicate } = await ctx.services.pantry.add({
+      ...flour, unit: 'bag', qty: 2, par: 0, packageUnit: null, packageContains: null, clientId: cid(), source: 'ui',
+    })
+    expect(duplicate).toBe(false)
+    expect(item).toMatchObject({ id: 'flour', archivedAt: null, unit: 'bag', qty: 2, par: 0 })
+    expect(adjustment).toMatchObject({ reason: 'correction', delta: 2, unit: 'bag', note: 're-added, was removed at 1000 g' })
+    expect(await ctx.services.pantry.list()).toHaveLength(1)
+    expect(await ctx.services.pantry.history('flour')).toHaveLength(2)
+  })
+
+  it('adding a removed item again in the same unit writes the difference', async () => {
+    await ctx.services.pantry.archive('flour')
+    const { adjustment } = await ctx.services.pantry.add({ ...flour, qty: 1500, clientId: cid(), source: 'ui' })
+    expect(adjustment).toMatchObject({ reason: 'correction', delta: 500, unit: 'g' })
+    expect((await ctx.services.pantry.get('flour'))?.qty).toBe(1500)
+  })
+
+  it('still refuses a twin of a live item', async () => {
+    await expect(ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'ui' })).rejects.toThrow('already exists')
+  })
 })

@@ -112,6 +112,11 @@ it, nothing else. The app parses what you type; it never guesses:
 - `5 onions` for an item still held in grams answers "Yellow onions, held in grams. Count one
   by one instead, 5 on hand." The word is one correction row, par and package cleared.
   The same for `2 bags baby carrots`, and for grams typed against a counted item.
+- `6 carrots` when Carrots was removed brings it back with that count: "Back in the pantry:
+  6 carrots." Removed items are matched only after the live ones, so a live Baby carrots never
+  takes the line meant for a removed Carrots.
+- A name with no number: "No match for bananas. To put it in the pantry, say how many, such as
+  2 bananas. Or add it as a recipe."
 - `cooked the ragu`, `made paprikash`: opens the recipe to settle the pantry.
 - `what is low`: a sentence listing what is low.
 - anything else: finds recipes and pantry items by name, or offers to add a recipe.

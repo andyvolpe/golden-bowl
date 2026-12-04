@@ -23,7 +23,7 @@ Shapes are the shared Zod schemas in `src/core/types.ts`. The typed client is `s
 | `GET /recipes/:id/markdown` | none | `text/markdown` |
 | `GET /pantry?category=&lowOnly=&query=&includeArchived=` | none | `PantryItem[]`; removed items (`archivedAt` set) are left out unless `includeArchived` is true |
 | `GET /pantry/:id` | none | `PantryItem` |
-| `POST /pantry` | `PantryItemInput` plus `clientId` (source forced to `ui`). `trackingMode` may be omitted: a supplied `level` implies level mode, else the category default | 201 `{ item, adjustment, duplicate }` |
+| `POST /pantry` | `PantryItemInput` plus `clientId` (source forced to `ui`). `trackingMode` may be omitted: a supplied `level` implies level mode, else the category default. An id that names a removed item brings it back with the given values in one transaction: one `correction` row, note `re-added, was removed at 450 g`, delta the difference when the unit is unchanged, else the new qty. A live id is 409 | 201 `{ item, adjustment, duplicate }` |
 | `PATCH /pantry/:id` | name, par, category, location, tags, packageUnit, packageContains, trackingMode, unit (read only when switching a level item to quantity), and a required `clientId` | `PantryItem`. A tracking mode change writes one `correction` adjustment under `clientId` whose note records the package used; other edits write none |
 | `POST /pantry/:id/archive` | none | `PantryItem`, removed from the pantry: it leaves the list and takes no writes until restored. The ledger is kept |
 | `POST /pantry/:id/restore` | none | `PantryItem` with `archivedAt` null; undoes archive. Unknown id is 404 |

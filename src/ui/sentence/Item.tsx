@@ -186,7 +186,7 @@ export function Item() {
       refetchHistory()
       setUnitPick(null)
       setUnitText('')
-      setReply(<>Now {isCount(unit) ? 'counted' : 'measured'} {unit ? `by the ${unit}` : 'one by one'}. Set a par if you want it to count as low.</>)
+      setReply(<>Now {isCount(unit) ? 'counted' : 'measured'} {unit === 'g' ? 'in grams' : unit === 'ml' ? 'in millilitres' : unit ? `by the ${unit}` : 'one by one'}. Set a par if you want it to count as low.</>)
     } catch (e) {
       setReply(<>{errorMessage(e)}</>)
     }

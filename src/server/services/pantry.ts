@@ -213,8 +213,10 @@ export function createPantryService(db: Db) {
           const [it] = await tx.select().from(pantryItems).where(eq(pantryItems.id, prior.pantryItemId))
           return { item: toPantryItem(it!), adjustment: toAdjustment(prior), duplicate: true }
         }
-        const [exists] = await tx.select({ id: pantryItems.id }).from(pantryItems).where(eq(pantryItems.id, id))
-        if (exists) throw new Conflict(`Pantry item already exists: ${id}`)
+        const [exists] = await tx.select().from(pantryItems).where(eq(pantryItems.id, id))
+        if (exists && !exists.archivedAt) throw new Conflict(`Pantry item already exists: ${id}`)
+        // A removed item added again comes back with the new values: one correction row, not a twin.
+        const removed = exists ?? null
 
         const defaults = packageDefaultsFor(input.category)
         const trackingMode =
@@ -265,31 +267,38 @@ export function createPantryService(db: Db) {
             : assumed && packageUnit
               ? `assumed ${packageUnit}`
               : null
-        const note = [assumption, roundedNote].filter(Boolean).join('; ') || null
+        const readded = removed ? `re-added, was removed at ${fmtQty(removed.qty, removed.unit)}` : null
+        const note = [readded, assumption, roundedNote].filter(Boolean).join('; ') || null
 
-        const [item] = await tx
-          .insert(pantryItems)
-          .values({
-            id,
-            name: input.name,
-            qty,
-            unit,
-            par,
-            category: input.category,
-            location: input.location,
-            tags: input.tags,
-            trackingMode,
-            packageUnit: packageUnit ?? null,
-            packageContains: packageContains ?? null,
-          })
-          .returning()
+        const values = {
+          name: input.name,
+          qty,
+          unit,
+          par,
+          category: input.category,
+          location: input.location,
+          tags: input.tags,
+          trackingMode,
+          packageUnit: packageUnit ?? null,
+          packageContains: packageContains ?? null,
+        }
+        const [item] = removed
+          ? await tx
+              .update(pantryItems)
+              .set({ ...values, archivedAt: null, updatedAt: new Date() })
+              .where(eq(pantryItems.id, id))
+              .returning()
+          : await tx
+              .insert(pantryItems)
+              .values({ id, ...values })
+              .returning()
         const [adj] = await tx
           .insert(pantryAdjustments)
           .values({
             pantryItemId: id,
-            delta: qty,
+            delta: removed && removed.unit === unit ? round6(qty - removed.qty) : qty,
             unit,
-            reason: 'initial',
+            reason: removed ? 'correction' : 'initial',
             source: input.source,
             note,
             clientId: input.clientId,

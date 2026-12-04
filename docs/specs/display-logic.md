@@ -73,3 +73,8 @@ one per pantry item, named by the item, in buyable amounts.
   with the gram weight kept in the note. The Home line matches "onions" to Yellow onions and
   offers a one word unit switch when the item is held in another unit; the item page takes
   "2 packs" or "5 onions" as a unit switch. Restating the fixture recipes in counts left Out of Scope.
+- 4 December 2026, later: the owner removed Carrots and could not add it back ("I can't add new
+  items to the pantry manually"): `add` refused the id as a duplicate. Adding a removed item's name
+  now brings it back with the typed values in one transaction (one `correction` row, note
+  `re-added, was removed at 900 g`), and Home looks among removed items before settling for a
+  suffix match, so "6 carrots" brings Carrots back rather than adding to Baby carrots.
