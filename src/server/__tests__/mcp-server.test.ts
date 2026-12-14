@@ -53,7 +53,7 @@ describe('mcp server', () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'pantry_list', 'pantry_history', 'recipe_list', 'recipe_get', 'recipe_gaps',
-        'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive', 'pantry_restore', 'pantry_change_unit',
+        'shopping_list_get', 'cook_log_list', 'pantry_add', 'pantry_adjust', 'pantry_archive', 'pantry_restore', 'pantry_change_unit', 'pantry_update',
         'recipe_save', 'shopping_list_add', 'shopping_list_clear', 'shopping_list_mark',
         'dinner_list', 'dinner_set', 'dinner_clear',
       ].sort(),
@@ -76,6 +76,29 @@ describe('mcp server', () => {
     expect(hist.json[0]).toMatchObject({ reason: 'correction', source: 'mcp', unit: '', delta: -895 })
     const bad = await call('pantry_change_unit', { item: 'onions', unit: 'head', qty: 1.5 })
     expect(bad.isError).toBe(true)
+  })
+
+  it('updates the low mark and location without a ledger row', async () => {
+    await call('pantry_add', { name: 'Carrot', category: 'produce', unit: '', qty: 6 })
+    const up = await call('pantry_update', { item: 'carrot', par: 2, location: 'fridge' })
+    expect(up.isError).toBeFalsy()
+    expect(up.json).toMatchObject({ id: 'carrot', par: 2, location: 'fridge', qty: 6 })
+    const hist = await call('pantry_history', { item: 'carrot' })
+    expect(hist.json).toHaveLength(1)
+    const gone = await call('pantry_archive', { item: 'carrot' })
+    expect(gone.isError).toBeFalsy()
+    const refused = await call('pantry_update', { item: 'carrot', par: 3 })
+    expect(refused.isError).toBe(true)
+  })
+
+  it('brings a removed item back under its own id when the name comes back plural', async () => {
+    await call('pantry_add', { name: 'Carrot', category: 'produce', unit: '', qty: 6 })
+    await call('pantry_archive', { item: 'carrot' })
+    const again = await call('pantry_add', { name: 'Carrots', category: 'produce', unit: '', qty: 6, par: 2 })
+    expect(again.isError).toBeFalsy()
+    expect(again.json.item).toMatchObject({ id: 'carrot', par: 2, qty: 6, archivedAt: null })
+    const list = await call('pantry_list', { query: 'carrot', includeArchived: true })
+    expect(list.json.map((i: { id: string }) => i.id)).toEqual(['carrot'])
   })
 
   it('adjusts by delta and records source mcp', async () => {
@@ -243,7 +266,7 @@ describe('mcp handler auth', () => {
       }),
     )
     expect(ok.status).toBe(200)
-    expect((await ok.json()).result.tools).toHaveLength(19)
+    expect((await ok.json()).result.tools).toHaveLength(20)
     const bad = await handler(new Request('http://x/mcp', { method: 'POST', headers: { 'x-api-key': 'Bearer secret' }, body }))
     expect(bad.status).toBe(401)
   })
@@ -259,7 +282,7 @@ describe('mcp handler auth', () => {
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('application/json')
-    expect((await res.json()).result.tools).toHaveLength(19)
+    expect((await res.json()).result.tools).toHaveLength(20)
   })
 
   it('sets, lists and clears a dinner, refusing an unknown recipe', async () => {

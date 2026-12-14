@@ -4,21 +4,22 @@ import {
   CalendarDate,
   DinnerInput,
   Level,
-  PROMPTS,
-  type PromptName,
+  levelFromQty,
+  Location,
   PantryCategory,
   PantryItem,
-  Location,
+  PROMPTS,
+  promptText,
   Reason,
   RecipeCategory,
   RecipeInput,
   RecipeOrigin,
   ShoppingLineInput,
-  TrackingMode,
-  levelFromQty,
-  promptText,
   status,
+  TrackingMode,
+  type PromptName,
 } from '../../src/core/index'
+import type { Location as LocationT, PantryCategory as PantryCategoryT } from '../../src/core/index'
 import { NotFound, type Services } from '../../src/server/services/index'
 
 type ToolResult = {
@@ -293,6 +294,26 @@ export function createMcpServer(services: Services): McpServer {
         await services.pantry.changeUnit(a.item, { unit: a.unit, qty: a.qty, clientId: a.clientId ?? newClientId(), source: 'mcp' }),
       ),
     ),
+  )
+
+  server.registerTool(
+    'pantry_update',
+    {
+      description:
+        'Change the facts about a pantry item that are not its quantity: the low mark (par, in the item unit, 0 means never low), its name, location or category. No ledger row, since nothing on hand changes. For the quantity use pantry_adjust; for the unit, pantry_change_unit. A removed item is refused.',
+      inputSchema: {
+        item: z.string().describe('Pantry item id.'),
+        par: z.number().nonnegative().optional().describe('Quantity at or below which the item counts as low, in the item unit. 0 means never.'),
+        name: z.string().min(1).optional(),
+        location: Location.optional(),
+        category: PantryCategory.optional(),
+        clientId: z.string().optional(),
+      },
+    },
+    guard(async (a: { item: string; par?: number; name?: string; location?: LocationT; category?: PantryCategoryT; clientId?: string }) => {
+      const { item, clientId, ...patch } = a
+      return describeItem(await services.pantry.update(item, patch, { clientId: clientId ?? newClientId(), source: 'mcp' }))
+    }),
   )
 
   server.registerTool(

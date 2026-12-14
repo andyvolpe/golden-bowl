@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   AdjustInput,
@@ -20,6 +20,7 @@ import {
   lookupPackage,
   packageDefaultsFor,
   qtyFromLevel,
+  singularName,
   slugify,
   status,
 } from '@core/index'
@@ -203,7 +204,7 @@ export function createPantryService(db: Db) {
      */
     async add(raw: PantryAddInput): Promise<AdjustResult> {
       const input = AddInput.parse(raw)
-      const id = input.id || slugify(input.name)
+      let id = input.id || slugify(input.name)
 
       return db.transaction(async (tx) => {
         const [prior] = await tx
@@ -214,7 +215,17 @@ export function createPantryService(db: Db) {
           const [it] = await tx.select().from(pantryItems).where(eq(pantryItems.id, prior.pantryItemId))
           return { item: toPantryItem(it!), adjustment: toAdjustment(prior), duplicate: true }
         }
-        const [exists] = await tx.select().from(pantryItems).where(eq(pantryItems.id, id))
+        let [exists] = await tx.select().from(pantryItems).where(eq(pantryItems.id, id))
+        if (!exists && !input.id) {
+          // "Carrots" typed again after "carrot" was removed means the same item, not a twin.
+          const want = singularName(input.name)
+          const gone = await tx.select().from(pantryItems).where(isNotNull(pantryItems.archivedAt))
+          const twin = gone.find((r) => singularName(r.name) === want)
+          if (twin) {
+            id = twin.id
+            exists = twin
+          }
+        }
         if (exists && !exists.archivedAt) throw new Conflict(`Pantry item already exists: ${id}`)
         // A removed item added again comes back with the new values: one correction row, not a twin.
         const removed = exists ?? null
