@@ -14,6 +14,7 @@ import { clearCookSession, readCookSession, usePantry } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage, trimNumber } from '../lib/labels'
 import { Word } from './shared'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 type LineState = { checked: boolean; amount: string }
@@ -152,7 +153,7 @@ export function Withdraw({
 
       {plan && plan.lines.length > 0 ? (
         <section className={styles.part}>
-          <h2 className={styles.caps}>From the pantry</h2>
+          <h2 className={styles.caps}><Icon name="jar" />From the pantry</h2>
           <ul className={styles.lines}>
             {plan.lines.map((l) => {
               const s = lines[l.pantryItemId]
@@ -199,7 +200,7 @@ export function Withdraw({
 
       {plan && plan.levelLines.length > 0 ? (
         <section className={styles.part}>
-          <h2 className={styles.caps}>Update levels</h2>
+          <h2 className={styles.caps}><Icon name="shaker" />Update levels</h2>
           <ul className={styles.lines}>
             {plan.levelLines.map((l) => (
               <li key={l.pantryItemId} className={cx(styles.line, styles.lineStatic)}>
@@ -228,7 +229,7 @@ export function Withdraw({
 
       {plan && plan.untracked.length > 0 ? (
         <section className={styles.part}>
-          <h2 className={styles.caps}>Not tracked</h2>
+          <h2 className={styles.caps}><Icon name="bag" />Not tracked</h2>
           <p className={styles.run}>
             {plan.untracked.map((u, i) => (
               <span key={`${u.ingredientName}-${i}`} className={styles.inline}>

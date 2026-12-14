@@ -31,6 +31,8 @@ import { CATEGORY_ORDER, errorMessage, itemStatus, quantityText, stepFor, words 
 import { takeLastVisit, traceSentence } from '../lib/trace'
 import { Confirm, Foot, Handoff, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, unsureWords, useHashScroll, useHour } from './shared'
 import { WEEK_DAYS, Week } from './Week'
+import { Icon } from './Icon'
+import { PANTRY_ICON, RECIPE_ICON } from './icons'
 import styles from './sentence.module.css'
 
 const EXAMPLES = ['3 lemons', 'used all the garlic', 'how much butter', 'what is low']
@@ -774,9 +776,12 @@ export function Home() {
       <Week today={today} dinners={dinners} ranked={ranked} readiest={dinnersRanked} pantryReady={!loading} />
 
       <section id="list" className={styles.part}>
-        <h2 className={styles.caps}>List</h2>
+        <h2 className={styles.caps}><Icon name="basket" />List</h2>
         {open.length === 0 ? (
-          <p className={styles.run}>Nothing to buy.</p>
+          <p className={cx(styles.run, styles.empty)}>
+            <Icon name="basket" size={36} />
+            Nothing to buy.
+          </p>
         ) : (
           <p className={styles.run}>
             {open.map((l, k) => (
@@ -834,7 +839,7 @@ export function Home() {
       </section>
 
       <section id="pantry" className={styles.part}>
-        <h2 className={styles.caps}>Pantry</h2>
+        <h2 className={styles.caps}><Icon name="jar" />Pantry</h2>
         {low.length ? (
           <p className={styles.runQuiet}>
             Running low on {low.length}. <Word onClick={() => void Promise.all(low.map(putOnList))}>Add all to list</Word>.
@@ -845,7 +850,10 @@ export function Home() {
           if (!xs.length) return null
           return (
             <p key={c} className={styles.run}>
-              <span className={styles.runHead}>{words(c)}</span>
+              <span className={styles.runHead}>
+                <Icon name={PANTRY_ICON[c] ?? 'bag'} size={16} />
+                {words(c)}
+              </span>
               {xs.map((i, k) => (
                 <HouseItem key={i.id} item={i} first={k === 0} adjust={adjust} onList={lines.some((l) => l.pantryItemId === i.id && isOpen(l))} putOnList={putOnList} />
               ))}
@@ -885,13 +893,16 @@ export function Home() {
       </section>
 
       <section id="recipes" className={styles.part}>
-        <h2 className={styles.caps}>Recipes</h2>
+        <h2 className={styles.caps}><Icon name="book" />Recipes</h2>
         {RecipeCategory.options.map((c) => {
           const xs = ranked.filter((r) => r.category === c)
           if (!xs.length) return null
           return (
             <p key={c} className={styles.run}>
-              <span className={styles.runHead}>{words(c)}</span>
+              <span className={styles.runHead}>
+                <Icon name={RECIPE_ICON[c] ?? 'pot'} size={16} />
+                {words(c)}
+              </span>
               {xs.map((r, k) => {
                 const s = readiness(r.gaps ?? [])
                 return (

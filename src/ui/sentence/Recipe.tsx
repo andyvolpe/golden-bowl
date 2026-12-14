@@ -8,6 +8,7 @@ import { addDays, announceDinnerChange, announceShoppingChange, dayWord, startCo
 import { cx } from '../lib/cx'
 import { errorMessage, words } from '../lib/labels'
 import { Confirm, Foot, gapName, Head, Layer, list, unsureWords, useHour, Word } from './shared'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 export function Recipe() {
@@ -186,7 +187,7 @@ export function Recipe() {
       </section>
 
       <section id="ingredients" className={styles.part}>
-        <h2 className={styles.caps}>Ingredients{n !== r.servings ? `, scaled for ${n}` : ''}</h2>
+        <h2 className={styles.caps}><Icon name="basket" />Ingredients{n !== r.servings ? `, scaled for ${n}` : ''}</h2>
         {[...groups.entries()].map(([g, ings]) => (
           <p key={g || 'main'} className={styles.run}>
             {g ? <span className={styles.runHead}>{g}</span> : null}
@@ -212,7 +213,7 @@ export function Recipe() {
       </section>
 
       <section id="method" className={styles.part}>
-        <h2 className={styles.caps}>Method</h2>
+        <h2 className={styles.caps}><Icon name="pot" />Method</h2>
         <ol className={styles.steps}>
           {steps.map((s, k) => (
             <li key={s.position} className={styles.step}>
@@ -229,7 +230,7 @@ export function Recipe() {
 
       {r.notes || r.source || r.provenance ? (
         <section className={styles.part}>
-          <h2 className={styles.caps}>Notes</h2>
+          <h2 className={styles.caps}><Icon name="book" />Notes</h2>
           {r.notes ? <p className={styles.run}>{r.notes}</p> : null}
           {r.provenance || r.source ? <p className={styles.runQuiet}>{[r.provenance, r.source].filter(Boolean).join('. ')}</p> : null}
         </section>

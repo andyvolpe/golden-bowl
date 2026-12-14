@@ -13,6 +13,7 @@ import { cx } from '../lib/cx'
 import { fmtClock, primeAudio, useNow, useWakeLock } from '../lib/timers'
 import { Confirm, Head, Layer, Word, useHour } from './shared'
 import { Withdraw } from './Withdraw'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 export function Cook() {
@@ -339,7 +340,7 @@ function CookView({
 
         {ingredients.length ? (
           <section className={styles.forStep}>
-            <h2 className={styles.caps}>For this step</h2>
+            <h2 className={styles.caps}><Icon name="basket" />For this step</h2>
             <p className={styles.run}>
               {ingredients.map((ing, k) => (
                 <span key={ing.position} className={styles.inline}>

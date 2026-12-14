@@ -13,6 +13,7 @@ import { addDays, announceDinnerChange, announceShoppingChange, dateKey, dayWord
 import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
 import { Handoff, Word, list, rlink, shortFlag } from './shared'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 export const WEEK_DAYS = 7
@@ -152,7 +153,7 @@ export function Week({
 
   return (
     <section id="week" className={styles.part}>
-      <h2 className={styles.caps}>Week</h2>
+      <h2 className={styles.caps}><Icon name="calendar" />Week</h2>
       {dinners === null ? (
         <p className={styles.runQuiet}>Loading.</p>
       ) : (

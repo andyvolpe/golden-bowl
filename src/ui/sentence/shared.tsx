@@ -12,6 +12,7 @@ import { claudeLink } from '../lib/claude'
 import { useOnline, usePantry, useSessionUnverified, useWaitingCount } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage } from '../lib/labels'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 /* ---- the field follows the hour ---- */
@@ -90,7 +91,10 @@ export function Layer({ field, children, wide }: { field: Field; children: React
 export function Head({ now, right }: { now: Date; right?: ReactNode }) {
   return (
     <header className={styles.head}>
-      <span className={styles.time}>{timeLine(now)}</span>
+      <span className={styles.time}>
+        <Icon name="bowl" size={15} />
+        {timeLine(now)}
+      </span>
       <span className={styles.headRight}>
         <SyncWord />
         {right}

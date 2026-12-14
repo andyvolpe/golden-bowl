@@ -16,6 +16,7 @@ import { cx } from '../lib/cx'
 import { LOCATIONS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
 import { relativeTime } from '../lib/time'
 import { Editable, Foot, Head, Layer, Tell, Word, useHour } from './shared'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 const LEVELS: Level[] = ['full', 'half', 'low', 'out']
@@ -288,7 +289,7 @@ export function Item() {
       />
 
       <section id="details" className={styles.part}>
-        <h2 className={styles.caps}>Details</h2>
+        <h2 className={styles.caps}><Icon name="tin" />Details</h2>
         <p className={styles.facts}>
           Name: <Editable label="Name" value={item.name} onSave={(v) => (v.trim() && v.trim() !== item.name ? patch({ name: v.trim() }) : undefined)} />. Location:{' '}
           <Editable
@@ -391,7 +392,7 @@ export function Item() {
       </section>
 
       <section id="history" className={styles.part}>
-        <h2 className={styles.caps}>History</h2>
+        <h2 className={styles.caps}><Icon name="calendar" />History</h2>
         {history.error ? <p className={cx(styles.runQuiet, styles.flagWord)}>{errorMessage(history.error)}</p> : null}
         {history.data && history.data.length === 0 ? <p className={styles.runQuiet}>Nothing yet.</p> : null}
         {history.data && history.data.length ? (

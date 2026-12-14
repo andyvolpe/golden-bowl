@@ -2,7 +2,9 @@
 
 Direction: **the interface is a sentence.** The app knows the time, knows the house, and
 says what it knows in one line. Everything you can do is a word in that line. There is no
-chrome: no bars, no tabs, no icons, no cards, no buttons with boxes around them.
+chrome: no bars, no tabs, no glyphs, no cards, no buttons with boxes around them. The one
+picture the page allows is a small line drawing of a kitchen thing beside a heading
+(section 7a), and it is never something you press.
 
 The earlier system, a kitchen ledger on warm paper, is kept as a backup at `/classic`
 and documented at the end of this file. Nothing links to it.
@@ -37,9 +39,12 @@ voice; the controls cannot.
 
 ### Banned
 
-Icons. Boxes around buttons. Cards. Tab bars and rails. Shadows. Photographs. Badges.
-Filled pills. Emoji. Any colour that is not the field's own ink or accent. Status by colour
-alone (a flagged word always carries its reason: "garlic 0 cloves, out"). Dashes in copy.
+Interface glyphs (hamburgers, gears, chevrons, plus signs, magnifiers, anything that stands
+in for a word or marks a control). Boxes around buttons. Cards. Tab bars and rails. Shadows.
+Photographs. Badges. Filled pills. Emoji. Any colour that is not the field's own ink or
+accent. Status by colour alone (a flagged word always carries its reason: "garlic 0 cloves,
+out"). Dashes in copy. The line drawings of 7a are not glyphs: they sit beside a word and
+never replace one.
 
 ---
 
@@ -245,6 +250,32 @@ the link's text). The app never calls Claude or Instacart.
 Flags are words: "0 cloves, out", "1 bunch, low", "3 ingredients short", "unsure". The
 accent colours the flagged item, and the word says why. A count of what is short always
 names ingredients, so it never reads as servings.
+
+---
+
+## 7a. The drawings
+
+One picture is allowed: a small line drawing of a kitchen thing, beside a heading or a
+category word, the way a cookbook puts a spot illustration at the head of a chapter. They
+are decoration with a wink (steam curling off the bowl, a cherry on the cupcake), never
+controls, never a stand-in for a word, and hidden from assistive tech.
+
+**How they are drawn.** One ink, no fill, a 1.5 stroke on a 24 grid, round caps and joins,
+every long line bowed a little so it reads as a hand and not a glyph. They take
+`currentColor`, so they are the quiet ink beside a caps heading and never the accent: the
+accent still means "you can press this", and a drawing cannot be pressed. Sizes: 18px beside
+a part heading, 16px beside a category word, 15px beside the time in the head, 36px in an
+empty state. Source: `ICONS` in `src/ui/sentence/icons.ts`, rendered by `Icon`.
+
+**Where they go.** The head: the bowl before the time, on every page. Home: calendar by
+Week, basket by List, jar by Pantry, book by Recipes, and one mark per pantry category
+(apple, drumstick, milk bottle, snowflake, tin, whisk, bottle, shaker, egg cup, lunchbox,
+cookie, paper bag) and per recipe category (pot, egg cup, lunchbox, cookie, cupcake, loaf,
+mortar). A recipe: basket by Ingredients, pot by Method, book by Notes. Cook mode: basket
+by For this step. Settling and put away: jar, shaker, paper bag by their three parts. An
+item: tin by Details, calendar by History. An empty List shows the basket at 36px before
+"Nothing to buy." Nowhere else: not in the foot, not on a word, not in a sentence, not on a
+row. A new drawing is added to the set only when a new heading needs one.
 
 ---
 

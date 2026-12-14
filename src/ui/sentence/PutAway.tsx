@@ -14,6 +14,7 @@ import { announceShoppingChange, usePantry } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage, trimNumber } from '../lib/labels'
 import { Foot, Head, Layer, Word, useHour } from './shared'
+import { Icon } from './Icon'
 import styles from './sentence.module.css'
 
 type LineState = { checked: boolean; amount: string }
@@ -127,7 +128,7 @@ export function PutAway() {
 
       {plan && plan.lines.length > 0 ? (
         <section id="into" className={styles.part}>
-          <h2 className={styles.caps}>Into the pantry</h2>
+          <h2 className={styles.caps}><Icon name="jar" />Into the pantry</h2>
           <ul className={styles.lines}>
             {plan.lines.map((l) => {
               const s = lines[l.pantryItemId]
@@ -171,7 +172,7 @@ export function PutAway() {
 
       {plan && plan.levelLines.length > 0 ? (
         <section id="levels" className={styles.part}>
-          <h2 className={styles.caps}>Back to full</h2>
+          <h2 className={styles.caps}><Icon name="shaker" />Back to full</h2>
           <ul className={styles.lines}>
             {plan.levelLines.map((l) => (
               <li key={l.pantryItemId} className={cx(styles.line, styles.lineStatic)}>
@@ -197,7 +198,7 @@ export function PutAway() {
 
       {plan && plan.untracked.length > 0 ? (
         <section id="untracked" className={styles.part}>
-          <h2 className={styles.caps}>Not tracked</h2>
+          <h2 className={styles.caps}><Icon name="bag" />Not tracked</h2>
           <p className={styles.run}>
             {plan.untracked.map((u, i) => (
               <span key={u.lineId} className={styles.inline}>
