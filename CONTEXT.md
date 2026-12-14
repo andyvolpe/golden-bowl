@@ -117,7 +117,7 @@ A shortfall rounded up to something a shop sells: a whole count, whole packages 
 _Avoid_: rounded quantity, purchase quantity
 
 **Line status**:
-Where a shopping line is in the loop: open (still to buy), ordered (Claude put it in an Instacart cart, the line carries the cart link), delivered (the bags came), bought (the owner ticked it, or put it away). Ordered and delivered lines stay on the list and cannot be added to again.
+Where a shopping line is in the loop: open (still to buy), ordered (Claude put it in an Instacart cart, the line carries the cart link), delivered (the bags came, or the owner ticked the line on Home: "In the bags"), bought (put away). Ordered and delivered lines stay on the list and cannot be added to again.
 _Avoid_: done, checked, state
 
 **Cart link**:

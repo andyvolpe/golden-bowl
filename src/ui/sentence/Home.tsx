@@ -4,16 +4,18 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
-import { RecipeCategory, fmtAmt, fmtQty, isCount, pluralUnit, readiness } from '@core/index'
-import type { Gap, PantryItem, ShoppingLine } from '@core/index'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { RecipeCategory, aisleFor, conv, family, fmtAmt, fmtQty, isCount, matchItem, packageDefaultsFor, parseSay, pluralUnit, readiness, roundUnit } from '@core/index'
+import type { CookLogEntry, Gap, PantryItem, ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { RecipeSummary } from '../api/client'
 import {
   addDays,
   announceDinnerChange,
+  dateKey,
   announceShoppingChange,
   clearCookSession,
+  onShoppingChange,
   dayWord,
   isOpen,
   startCookSession,
@@ -26,13 +28,12 @@ import {
 } from '../data'
 import { cx } from '../lib/cx'
 import { CATEGORY_ORDER, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
-import { matchItem, parseLine } from '../lib/parseLine'
 import { takeLastVisit, traceSentence } from '../lib/trace'
-import { Confirm, Foot, Handoff, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, useHashScroll, useHour, whenWord } from './shared'
+import { Confirm, Foot, Handoff, Head, Layer, Tell, Word, gapName, ilink, list, rlink, shortFlag, unsureWords, useHashScroll, useHour } from './shared'
 import { WEEK_DAYS, Week } from './Week'
 import styles from './sentence.module.css'
 
-const EXAMPLES = ['3 lemons', 'cooked the ragu', 'what is low', 'paprika']
+const EXAMPLES = ['3 lemons', 'used all the garlic', 'how much butter', 'what is low']
 
 /** "celery, chicken thighs and 4 more" */
 function someNames(xs: ShoppingLine[]): string {
@@ -40,6 +41,11 @@ function someNames(xs: ShoppingLine[]): string {
   return names.length > 3 ? `${list(names.slice(0, 2))} and ${names.length - 2} more` : list(names)
 }
 
+
+/** "7:12 pm" from an ISO time. */
+function clockWord(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+}
 
 /** The unit an item is held in, as a cook says it. */
 function unitName(unit: string): string {
@@ -49,12 +55,12 @@ function unitName(unit: string): string {
 }
 
 export function Home() {
-  const { now, hour, field } = useHour()
+  const { now, field } = useHour()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const recipes = useResource(() => api.recipes.list({ readiness: true }), [])
   const shopping = useResource(() => api.shopping.list({ includeBought: true }), [])
-  const { items, adjust, upsert, loading } = usePantry()
+  const { items, adjust, upsert, remove, loading } = usePantry()
   const session = useCookSession()
   const today = todayKey()
   const { dinners, refetch: refetchDinners } = useDinners(today, addDays(today, WEEK_DAYS - 1))
@@ -63,18 +69,39 @@ export function Home() {
   const [reply, setReply] = useState<ReactNode>(null)
   const [lines, setLines] = useState<ShoppingLine[]>([])
   const [abandoning, setAbandoning] = useState(false)
+  // Tonight knows what was already cooked today, so a finished dinner is not proposed again.
+  const [cooksToday, setCooksToday] = useState<CookLogEntry[]>([])
+  const refetchCooks = useCallback(() => {
+    const [y, m, d] = today.split('-').map(Number) as [number, number, number]
+    api.cooks
+      .list({ since: new Date(y, m - 1, d).toISOString(), limit: 10 })
+      .then((c) => setCooksToday(c.filter((x) => dateKey(new Date(x.at)) === today)))
+      .catch(() => {})
+  }, [today])
+  useEffect(() => refetchCooks(), [refetchCooks])
+  // A reply belongs to the moment it answered. Moving to another part of the page clears it.
+  const { hash } = useLocation()
+  useEffect(() => setReply(null), [hash])
   // The previous visit's time, taken once, so the trace line holds while the owner reads it.
   const [since] = useState(() => takeLastVisit())
   const trace = traceSentence(dinners ?? [], lines, since, (d) => dayWord(d, today))
   // Claude's Sunday plan or cart should show without a reload when the owner comes back.
   const refetchShopping = shopping.refetch
   const refetchRecipes = recipes.refetch
+  // The list changes from the week, a recipe page or a row: Home's copy of it follows.
+  useEffect(() => onShoppingChange(refetchShopping), [refetchShopping])
+  // Readiness is computed on the server from the pantry: any change here refreshes it.
+  useEffect(() => {
+    if (!loading) refetchRecipes()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items])
   useRefetchOnReturn(
     useCallback(() => {
       refetchShopping()
       refetchDinners()
       refetchRecipes()
-    }, [refetchShopping, refetchDinners, refetchRecipes]),
+      refetchCooks()
+    }, [refetchShopping, refetchDinners, refetchRecipes, refetchCooks]),
   )
   // Removed items are fetched only when asked for; null means not shown.
   const [removed, setRemoved] = useState<PantryItem[] | null>(null)
@@ -141,6 +168,7 @@ export function Home() {
   const cooking = session ? ranked.find((r) => r.id === session.recipeId) ?? null : null
   const first = planned ?? (noteOnly ? undefined : dinnersRanked[0])
   const firstState = first ? readiness((planned && tonightGaps) || first.gaps || []) : null
+  const cookedTonight = first ? cooksToday.find((c) => c.recipeId === first.id) ?? null : null
   const others = dinnersRanked.filter((r) => r.id !== first?.id).slice(0, 2)
   const open = lines.filter(isOpen)
   const ordered = lines.filter((l) => l.status === 'ordered')
@@ -170,9 +198,10 @@ export function Home() {
     })
   }
 
+  /** Ticking a line means it is in the bags: Put away restocks it, the same as a delivery. */
   async function boughtOne(line: ShoppingLine) {
-    const res = await api.shopping.bought(line.id, { restock: false })
-    setLines((cur) => cur.map((l) => (l.id === line.id ? res.line : l)))
+    const [updated] = await api.shopping.mark([line.id], 'delivered')
+    setLines((cur) => cur.map((l) => (l.id === line.id ? updated ?? l : l)))
     announceShoppingChange()
   }
   async function markDelivered() {
@@ -203,147 +232,405 @@ export function Home() {
   }
 
   /* ---- the one input. Deterministic: the app parses, it does not guess. ---- */
+  const findLive = (name: string) => matchItem(live, name)
+  const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
+
+  /** The told amount in the item's unit, or null when the families differ: never guessed. */
+  const inItemUnit = (it: PantryItem, qty: number, unit: string): number | null => {
+    if (unit === it.unit || (unit === '' && isCount(it.unit))) return qty
+    const c = conv(qty, unit, it.unit)
+    return c === null ? null : roundUnit(c, it.unit)
+  }
+
+  /** A reply that says what changed, the new amount, and one word to undo it. */
+  function changed(it: PantryItem, what: ReactNode, before: number, after: number, extra?: ReactNode) {
+    setReply(
+      <>
+        <Word to={ilink(it)}>{it.name}</Word>, {what ? <>{what}, </> : null}now {fmtAmt(after, it.unit)}.{' '}
+        {extra}
+        <Word
+          onClick={() => {
+            void adjust(it.id, { delta: before - after, reason: 'correction', note: 'undo' }).then((ok) => {
+              if (ok) setReply(<>Undone. {it.name}, back at {fmtAmt(before, it.unit)}.</>)
+            })
+          }}
+        >
+          Undo
+        </Word>
+      </>,
+    )
+  }
+  const listWord = (it: PantryItem) =>
+    lines.some((l) => l.pantryItemId === it.id && isOpen(l)) ? (
+      <span className={styles.muted}>On the list. </span>
+    ) : (
+      <>
+        <Word onClick={() => void putOnList(it).then(() => setReply(<>{it.name} is on the list.</>))}>Add to list</Word>
+        <span className={styles.sep}> · </span>
+      </>
+    )
+  const levelReply = (it: PantryItem) => (
+    <>
+      <Word to={ilink(it)}>{it.name}</Word> is tracked by level. Say {it.name.toLowerCase()} is half, or full, low or out on its page.
+    </>
+  )
+  const noMatch = (name: string) => {
+    const near = live.filter((i) => i.name.toLowerCase().includes(name.toLowerCase())).slice(0, 3)
+    setReply(
+      <>
+        No {name} in the pantry.{' '}
+        {near.length ? (
+          <>
+            Did you mean{' '}
+            {near.map((p, i) => (
+              <span key={p.id}>
+                {i > 0 ? ', ' : ''}
+                <Word to={ilink(p)}>{p.name}</Word>
+              </span>
+            ))}
+            ?{' '}
+          </>
+        ) : null}
+        To add it, say how many, such as 2 {name}.
+      </>,
+    )
+  }
+
+  /** A brand new item: the aisle from its name, grams and millilitres whatever the label said, level tracked when the aisle is. */
+  async function createNew(name: string, qty: number, unit: string, level: 'full' | 'half' | 'low' | null) {
+    const aisle = aisleFor(name)
+    const defaults = packageDefaultsFor(aisle.category)
+    const asLevel = level !== null || defaults.trackingMode === 'level'
+    let keepUnit = unit
+    let keepQty = qty
+    const fam = family(unit)
+    if (!asLevel && fam === 'mass' && unit !== 'g') {
+      keepQty = roundUnit(conv(qty, unit, 'g') ?? qty, 'g')
+      keepUnit = 'g'
+    }
+    if (!asLevel && fam === 'volume' && unit !== 'ml') {
+      keepQty = roundUnit(conv(qty, unit, 'ml') ?? qty, 'ml')
+      keepUnit = 'ml'
+    }
+    const pkg = unit && isCount(unit) ? unit : defaults.packageUnit
+    const res = await api.pantry.add({
+      name: title(name),
+      category: aisle.category,
+      location: aisle.location,
+      tags: [],
+      clientId: newClientId(),
+      trackingMode: asLevel ? 'level' : 'quantity',
+      unit: asLevel ? pkg : keepUnit,
+      qty: asLevel ? 0 : keepQty,
+      ...(asLevel ? { level: level ?? 'full' } : {}),
+      par: 0,
+      packageUnit: asLevel ? pkg : null,
+      packageContains: null,
+    })
+    upsert(res.item)
+    setReply(
+      <>
+        Noted, {asLevel ? `${res.item.name.toLowerCase()}, ${level ?? 'full'}` : `${quantityText(res.item)} ${res.item.name.toLowerCase()}`}, new under{' '}
+        {words(aisle.category).toLowerCase()}. <Word to={ilink(res.item)}>Open it</Word> to set a par or move it.
+      </>,
+    )
+  }
+
+  /** A removed item by that name comes back rather than getting a twin. True when it did. */
+  async function bringBack(name: string, qty: number, unit: string): Promise<boolean> {
+    const hit = matchItem(await api.pantry.list({ includeArchived: true }), name)
+    if (!hit?.archivedAt) return false
+    const res = await api.pantry.add({
+      id: hit.id,
+      name: hit.name,
+      category: hit.category,
+      location: hit.location,
+      tags: hit.tags,
+      clientId: newClientId(),
+      trackingMode: 'quantity',
+      unit,
+      qty,
+      par: 0,
+      packageUnit: null,
+      packageContains: null,
+    })
+    upsert(res.item)
+    setRemoved((cur) => (cur ? cur.filter((i) => i.id !== hit.id) : cur))
+    setReply(
+      <>
+        Back in the pantry: {quantityText(res.item)} <Word to={ilink(res.item)}>{res.item.name.toLowerCase()}</Word>.
+      </>,
+    )
+    return true
+  }
+
   async function tell(text: string) {
     const t = text.trim()
     if (!t) return
-    const m = /^(?:cooked|made)\s+(?:the\s+)?(.+)$/i.exec(t)
-    if (m) {
-      const r = ranked.find((x) => x.title.toLowerCase().includes(m[1]!.toLowerCase()))
-      setReply(
-        r ? (
+    const say = parseSay(t)
+    if ('error' in say && say.error) {
+      setReply(<>{say.error}.</>)
+      return
+    }
+    switch (say.kind) {
+      case 'cooked': {
+        const r = ranked.find((x) => x.title.toLowerCase().includes(say.query.toLowerCase()))
+        setReply(
+          r ? (
+            <>
+              Open <Word to={rlink(r)}>{r.title}</Word> to log what you used.
+            </>
+          ) : (
+            <>No recipe called {say.query}.</>
+          ),
+        )
+        return
+      }
+      case 'low':
+        setReply(low.length ? <>Low on {list(low.map((i) => i.name.toLowerCase()))}.</> : <>Nothing is running low.</>)
+        return
+      case 'dinner': {
+        // What is ready now, then the closest thing. After tonight's dinner is cooked it steps aside.
+        const pool = dinnersRanked.filter((r) => !(cookedTonight && r.id === first?.id))
+        const ready = pool.filter((r) => readiness(r.gaps ?? []).state === 'ready').slice(0, 3)
+        const next = pool.find((r) => !ready.includes(r))
+        const ns = next ? readiness(next.gaps ?? []) : null
+        const go = ready[0] ?? next
+        setReply(
+          !pool.length ? (
+            <>No dinner recipes yet.</>
+          ) : (
+            <>
+              {cookedTonight ? `${first?.title} is done. ` : ''}
+              {ready.length ? (
+                <>
+                  Ready now:{' '}
+                  {ready.map((r, i) => (
+                    <span key={r.id}>
+                      {i > 0 ? ', ' : ''}
+                      <Word to={rlink(r)}>{r.title}</Word>
+                    </span>
+                  ))}
+                  .{' '}
+                </>
+              ) : null}
+              {next && ns ? (
+                <>
+                  {ready.length ? 'Nearly: ' : ''}
+                  <Word to={rlink(next)}>{next.title}</Word>
+                  {ns.state === 'short' ? `, short ${list(ns.short.slice(0, 3).map(gapName))}` : `, probably possible. ${unsureWords(ns)}`.replace(/\. $/, '')}.{' '}
+                </>
+              ) : null}
+              {go ? <Word onClick={() => start(go)}>Start cooking</Word> : null}
+            </>
+          ),
+        )
+        return
+      }
+      case 'howmuch': {
+        const it = findLive(say.name)
+        if (!it) return noMatch(say.name)
+        setReply(
           <>
-            Open <Word to={rlink(r)}>{r.title}</Word> to log what you used.
-          </>
-        ) : (
-          <>No recipe called {m[1]}.</>
-        ),
-      )
-      return
-    }
-    if (/^(what'?s|whats|what is)?\s*(running\s+)?low\??$/i.test(t)) {
-      setReply(low.length ? <>Low on {list(low.map((i) => i.name.toLowerCase()))}.</> : <>Nothing is running low.</>)
-      return
-    }
-    const parsed = parseLine(t)
-    if (parsed.error) {
-      setReply(<>{parsed.error}.</>)
-      return
-    }
-    if (parsed.qty !== null) {
-      let existing = matchItem(live, parsed.name, { suffix: false })
-      if (!existing) {
-        // No live item by that name. A removed Carrots outranks a live Baby carrots, so look at
-        // everything before settling for the suffix match; a removed hit comes back, not a twin.
-        const hit = matchItem(await api.pantry.list({ includeArchived: true }), parsed.name)
-        const gone = hit?.archivedAt ? hit : null
-        if (hit && !hit.archivedAt) existing = hit
-        if (gone) {
-          const res = await api.pantry.add({
-            id: gone.id,
-            name: gone.name,
-            category: gone.category,
-            location: gone.location,
-            tags: gone.tags,
-            clientId: newClientId(),
-            trackingMode: 'quantity',
-            unit: parsed.unit,
-            qty: parsed.qty,
-            par: 0,
-            packageUnit: null,
-            packageContains: null,
-          })
-          upsert(res.item)
-          setRemoved((cur) => (cur ? cur.filter((i) => i.id !== gone.id) : cur))
+            <Word to={ilink(it)}>{it.name}</Word>,{' '}
+            {it.trackingMode !== 'level' && it.qty <= 0 ? 'none left' : quantityText(it)}
+            {it.trackingMode === 'level' || itemStatus(it) !== 'low' ? '' : ', running low'}.
+          </>,
+        )
+        return
+      }
+      case 'remove': {
+        const it = findLive(say.name)
+        if (!it) return noMatch(say.name)
+        await api.pantry.archive(it.id)
+        remove(it.id)
+        setReply(
+          <>
+            Removed {it.name}. Recipes still name it.{' '}
+            <Word
+              onClick={() => {
+                void restore(it).then(() => setReply(<>{it.name} is back.</>))
+              }}
+            >
+              Undo
+            </Word>
+          </>,
+        )
+        return
+      }
+      case 'list': {
+        const it = findLive(say.name)
+        const added = await api.shopping.add([{ name: it?.name ?? title(say.name), qty: say.qty, unit: say.unit, pantryItemId: it?.id ?? null, note: null }])
+        announceShoppingChange()
+        setLines((cur) => {
+          const ids = new Set(added.map((a) => a.id))
+          return [...cur.filter((l) => !ids.has(l.id)), ...added]
+        })
+        setReply(
+          <>
+            On the <a href="#list" className={styles.word}>list</a>: {(it?.name ?? say.name).toLowerCase()}.
+          </>,
+        )
+        return
+      }
+      case 'out': {
+        const it = findLive(say.name)
+        if (!it) return noMatch(say.name)
+        if (it.trackingMode === 'level') {
+          if (await adjust(it.id, { level: 'out', reason: 'used' })) setReply(<><Word to={ilink(it)}>{it.name}</Word>, out. {listWord(it)}</>)
+          return
+        }
+        if (it.qty <= 0) {
+          setReply(<><Word to={ilink(it)}>{it.name}</Word>, already out. {listWord(it)}</>)
+          return
+        }
+        if (await adjust(it.id, { delta: -it.qty, reason: 'used' })) changed(it, 'out', it.qty, 0, listWord(it))
+        return
+      }
+      case 'used': {
+        const it = findLive(say.name)
+        if (!it) return noMatch(say.name)
+        if (it.trackingMode === 'level') {
+          const lv = say.portion === 'all' ? 'out' : say.portion === 'half' ? 'half' : say.portion === 'most' || say.portion === 'some' ? 'low' : null
+          if (!lv) return setReply(levelReply(it))
+          if (await adjust(it.id, { level: lv, reason: 'used' })) setReply(<><Word to={ilink(it)}>{it.name}</Word>, {lv}.</>)
+          return
+        }
+        let after: number
+        if (say.qty !== null) {
+          const n = inItemUnit(it, say.qty, say.unit)
+          if (n === null) {
+            setReply(
+              <>
+                <Word to={ilink(it)}>{it.name}</Word> is held in {unitName(it.unit)}. Say used {it.unit === 'g' ? '200 g' : it.unit === 'ml' ? '100 ml' : `2 ${pluralUnit(it.unit || 'whole', 2)}`}, or
+                used half.
+              </>,
+            )
+            return
+          }
+          after = Math.max(0, it.qty - n)
+        } else {
+          const portion = say.portion ?? 'some'
+          after =
+            portion === 'all' ? 0 : portion === 'half' ? roundUnit(it.qty / 2, it.unit) : portion === 'most' ? roundUnit(it.qty / 4, it.unit) : Math.max(0, it.qty - stepFor(it))
+        }
+        if (it.qty <= 0) {
+          setReply(<><Word to={ilink(it)}>{it.name}</Word>, already out. {listWord(it)}</>)
+          return
+        }
+        const note = say.portion && say.qty === null ? `used ${say.portion}` : undefined
+        if (await adjust(it.id, { delta: after - it.qty, reason: 'used', ...(note ? { note } : {}) })) {
+          changed(it, after === 0 ? 'all gone' : `${fmtAmt(it.qty - after, it.unit)} used`, it.qty, after, after === 0 ? listWord(it) : undefined)
+        }
+        return
+      }
+      case 'have': {
+        const it = findLive(say.name)
+        if (!it) {
+          if (await bringBack(say.name, say.qty, say.unit)) return
+          return createNew(say.name, say.qty, say.unit, null)
+        }
+        if (it.trackingMode === 'level') return setReply(levelReply(it))
+        const n = inItemUnit(it, say.qty, say.unit)
+        if (n === null) {
+          const { unit, qty } = say
           setReply(
             <>
-              Back in the pantry: {quantityText(res.item)} <Word to={ilink(res.item)}>{res.item.name.toLowerCase()}</Word>.
+              <Word to={ilink(it)}>{it.name}</Word>, held in {unitName(it.unit)}.{' '}
+              <Word onClick={() => void switchUnit(it, unit, qty)}>
+                {isCount(unit) ? 'Count' : 'Measure'} {unit ? `by the ${unit}` : 'one by one'} instead, {fmtQty(qty, unit)} on hand
+              </Word>
+              .
             </>,
           )
           return
         }
-      }
-      if (existing && existing.trackingMode === 'level') {
-        setReply(
-          <>
-            <Word to={ilink(existing)}>{existing.name}</Word> is tracked by level. Say full, half, low or out on its page.
-          </>,
-        )
+        if (n === it.qty) {
+          setReply(<><Word to={ilink(it)}>{it.name}</Word>, already at {fmtAmt(n, it.unit)}.</>)
+          return
+        }
+        if (await adjust(it.id, { qty: n, reason: 'correction' })) changed(it, null, it.qty, n)
         return
       }
-      if (existing && (existing.unit === parsed.unit || (isCount(existing.unit) && parsed.unit === ''))) {
-        await adjust(existing.id, { delta: parsed.qty, reason: 'restocked' })
-        setReply(
-          <>
-            Added {fmtAmt(parsed.qty, existing.unit)} to <Word to={ilink(existing)}>{existing.name.toLowerCase()}</Word>.
-          </>,
-        )
+      case 'add': {
+        let it = matchItem(live, say.name, { suffix: false })
+        if (!it) {
+          // No live item by that name. A removed Carrots outranks a live Baby carrots, so look at
+          // everything before settling for the suffix match; a removed hit comes back, not a twin.
+          if (await bringBack(say.name, say.qty, say.unit)) return
+          it = findLive(say.name)
+        }
+        if (!it) return createNew(say.name, say.qty, say.unit, say.level)
+        if (it.trackingMode === 'level') {
+          const lv = say.level ?? 'full'
+          if (await adjust(it.id, { level: lv, reason: 'restocked' })) setReply(<><Word to={ilink(it)}>{it.name}</Word>, {lv}.</>)
+          return
+        }
+        if (say.level) {
+          setReply(
+            <>
+              <Word to={ilink(it)}>{it.name}</Word> is counted, {quantityText(it)}. Say how many, such as 2 {say.name}, or {say.name} is {say.level} to track it by level.
+            </>,
+          )
+          return
+        }
+        const n = inItemUnit(it, say.qty, say.unit)
+        if (n === null) {
+          // Held in one unit, told in another family: nothing is added. The owner either says it in
+          // the item's unit, or switches the item to theirs from now on, one word.
+          const { unit, qty } = say
+          const held = it
+          const example = isCount(held.unit) ? `2 ${say.name}` : `${held.unit === 'ml' ? '250 ml' : '250 g'} ${say.name}`
+          setReply(
+            <>
+              <Word to={ilink(held)}>{held.name}</Word> is {quantityText(held)}, kept in {unitName(held.unit)}, so nothing was added. Say {example}, or{' '}
+              <Word onClick={() => void switchUnit(held, unit, qty)}>
+                {isCount(unit) ? 'count' : 'measure'} it {unit ? `by the ${unit}` : 'one by one'} from now on, {fmtQty(qty, unit)} on hand
+              </Word>
+              .
+            </>,
+          )
+          return
+        }
+        if (await adjust(it.id, { delta: n, reason: 'restocked' })) changed(it, `${fmtAmt(n, it.unit)} added`, it.qty, it.qty + n)
         return
       }
-      if (existing) {
-        // Held in one unit, told in another: the owner says what they have, one word switches it.
-        const { unit, qty } = parsed
+      case 'lookup': {
+        const q = say.query.toLowerCase()
+        const rs = ranked.filter((r) => r.title.toLowerCase().includes(q))
+        const ps = live.filter((i) => i.name.toLowerCase().includes(q))
+        const one = ps.length === 0 ? findLive(say.query) : null
+        if (one) ps.push(one)
+        if (rs.length === 0 && ps.length === 0) {
+          setReply(
+            <>
+              No match for {say.query}. To put it in the pantry, say how many, such as 2 {q}. Or{' '}
+              <Word to={`/recipes/new?title=${encodeURIComponent(say.query)}`}>add it as a recipe</Word>.
+            </>,
+          )
+          return
+        }
         setReply(
           <>
-            <Word to={ilink(existing)}>{existing.name}</Word>, held in {unitName(existing.unit)}.{' '}
-            <Word onClick={() => void switchUnit(existing, unit, qty)}>
-              {isCount(unit) ? 'Count' : 'Measure'} {unit ? `by the ${unit}` : 'one by one'} instead, {fmtQty(qty, unit)} on hand
-            </Word>
+            {rs.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 ? ', ' : ''}
+                <Word to={rlink(r)}>{r.title}</Word>
+              </span>
+            ))}
+            {rs.length && ps.length ? '. ' : ''}
+            {ps.map((p, i) => (
+              <span key={p.id}>
+                {i > 0 ? ', ' : ''}
+                <Word to={ilink(p)}>{p.name}</Word>, {quantityText(p)}
+              </span>
+            ))}
             .
           </>,
         )
         return
       }
-      const res = await api.pantry.add({
-        name: parsed.name,
-        category: 'pantry',
-        location: 'pantry',
-        tags: [],
-        clientId: newClientId(),
-        trackingMode: 'quantity',
-        unit: parsed.unit,
-        qty: parsed.qty,
-        par: 0,
-        packageUnit: null,
-        packageContains: null,
-      })
-      upsert(res.item)
-      setReply(
-        <>
-          Noted, {quantityText(res.item)} {res.item.name.toLowerCase()}, new in the <Word to={ilink(res.item)}>pantry</Word>.
-        </>,
-      )
-      return
     }
-    const q = t.toLowerCase()
-    const rs = ranked.filter((r) => r.title.toLowerCase().includes(q))
-    const ps = live.filter((i) => i.name.toLowerCase().includes(q))
-    if (rs.length === 0 && ps.length === 0) {
-      setReply(
-        <>
-          No match for {t}. To put it in the pantry, say how many, such as 2 {t.toLowerCase()}. Or{' '}
-          <Word to={`/recipes/new?title=${encodeURIComponent(t)}`}>add it as a recipe</Word>.
-        </>,
-      )
-      return
-    }
-    setReply(
-      <>
-        {rs.map((r, i) => (
-          <span key={r.id}>
-            {i > 0 ? ', ' : ''}
-            <Word to={rlink(r)}>{r.title}</Word>
-          </span>
-        ))}
-        {rs.length && ps.length ? '. ' : ''}
-        {ps.map((p, i) => (
-          <span key={p.id}>
-            {i > 0 ? ', ' : ''}
-            <Word to={ilink(p)}>{p.name}</Word>, {quantityText(p)}
-          </span>
-        ))}
-        .
-      </>,
-    )
   }
 
   const suggestions = (q: string) => {
@@ -364,7 +651,7 @@ export function Home() {
         {session ? (
           <>
             <p className={styles.sentence}>
-              You are cooking <em>{cooking?.title ?? session.recipeId}</em>, step {session.stepIndex + 1}.
+              You are cooking{cooking ? <> <em>{cooking.title}</em></> : ''}, step {session.stepIndex + 1}.
             </p>
             <p className={styles.actions}>
               <Word to={`/recipes/${encodeURIComponent(session.recipeId)}/cook`} className={styles.primary}>
@@ -388,41 +675,45 @@ export function Home() {
           </>
         ) : noteOnly ? (
           <p className={styles.sentence}>
-            <em>{noteOnly.charAt(0).toUpperCase() + noteOnly.slice(1)}</em> {whenWord(hour).toLowerCase()}.
+            <em>{noteOnly.charAt(0).toUpperCase() + noteOnly.slice(1)}</em> tonight.
           </p>
         ) : !first ? (
           <p className={styles.sentence}>{recipes.loading || dinners === null ? 'Loading.' : ranked.length ? 'No dinner recipes yet.' : 'No recipes yet.'}</p>
+        ) : cookedTonight ? (
+          <p className={styles.sentence}>
+            Tonight was <em>{first.title}</em>, cooked at {clockWord(cookedTonight.at)}.
+          </p>
         ) : planned ? (
           <p className={styles.sentence}>
-            {whenWord(hour)} is <em>{first.title}</em>
+            Tonight is <em>{first.title}</em>
             {plannedServings && plannedServings !== first.servings ? ` for ${plannedServings}` : ''}.{' '}
             {firstState?.state === 'ready'
               ? 'Everything is here.'
               : firstState?.state === 'short'
-                ? `You are short ${list(firstState.short.slice(0, 3).map(gapName))}${firstState.short.length > 3 ? ', and a little more' : ''}.`
-                : firstState?.unknown[0]
-                  ? `Check the ${gapName(firstState.unknown[0])}.`
+                ? `You are short ${list(firstState.short.slice(0, 3).map(gapName))}${firstState.short.length > 3 ? `, and ${firstState.short.length - 3} more` : ''}.`
+                : firstState
+                  ? unsureWords(firstState)
                   : ''}
           </p>
         ) : firstState?.state === 'ready' ? (
           <p className={styles.sentence}>
-            {whenWord(hour)} you can make <em>{first.title}</em>. Everything is here.
+            Tonight you can make <em>{first.title}</em>. Everything is here.
           </p>
         ) : firstState?.state === 'short' ? (
           <p className={styles.sentence}>
             <em>{first.title}</em> is the closest thing to dinner. You are short {list(firstState.short.slice(0, 3).map(gapName))}
-            {firstState.short.length > 3 ? ', and a little more' : ''}.
+            {firstState.short.length > 3 ? `, and ${firstState.short.length - 3} more` : ''}.
           </p>
         ) : (
           <p className={styles.sentence}>
-            <em>{first.title}</em> is probably possible. {firstState?.unknown[0] ? `Check the ${gapName(firstState.unknown[0])}.` : ''}
+            <em>{first.title}</em> is probably possible. {firstState ? unsureWords(firstState) : ''}
           </p>
         )}
 
         {first && !session ? (
           <p className={styles.actions}>
-            <Word onClick={() => start(first)} className={styles.primary}>
-              Start cooking
+            <Word onClick={() => start(first)} className={cx(!cookedTonight && styles.primary)}>
+              {cookedTonight ? 'Cook again' : 'Start cooking'}
             </Word>
             <span className={styles.sep}> · </span>
             <Word to={rlink(first)}>Open recipe</Word>
@@ -522,12 +813,12 @@ export function Home() {
         ) : null}
         {delivered.length > 0 ? (
           <p className={styles.runQuiet}>
-            Delivered: {someNames(delivered)}. <Word to="/list/put-away">Put away</Word>
+            In the bags: {someNames(delivered)}. <Word to="/list/put-away">Put away</Word>
           </p>
         ) : null}
         {bought.length > 0 ? (
           <p className={styles.runQuiet}>
-            Bought: {list(bought.map((l) => l.name.toLowerCase()))}.{' '}
+            Put away: {list(bought.map((l) => l.name.toLowerCase()))}.{' '}
             <Word
               onClick={() => {
                 void api.shopping.clear().then(() => {
@@ -647,7 +938,7 @@ function HouseItem({
 }: {
   item: PantryItem
   first: boolean
-  adjust: (id: string, req: { delta?: number; level?: 'full' | 'half' | 'low' | 'out'; reason: 'used' | 'restocked' | 'correction' }) => Promise<boolean>
+  adjust: (id: string, req: { delta?: number; level?: 'full' | 'half' | 'low' | 'out'; reason: 'used' | 'restocked' | 'correction'; note?: string }) => Promise<boolean>
   onList: boolean
   putOnList: (item: PantryItem) => Promise<void>
 }) {
@@ -679,10 +970,34 @@ function HouseItem({
             ))
           ) : (
             <>
-              <Word onClick={() => void adjust(item.id, { delta: -Math.min(step, item.qty), reason: 'used' })}>
-                used {fmtAmt(step, item.unit)}
-              </Word>
-              <Word onClick={() => void adjust(item.id, { delta: step, reason: 'restocked' })}>added {fmtAmt(step, item.unit)}</Word>
+              {isCount(item.unit) ? (
+                <>
+                  <Word onClick={() => void adjust(item.id, { delta: -Math.min(step, item.qty), reason: 'used' })}>
+                    used {fmtAmt(step, item.unit)}
+                  </Word>
+                  <Word onClick={() => void adjust(item.id, { delta: step, reason: 'restocked' })}>added {fmtAmt(step, item.unit)}</Word>
+                </>
+              ) : (
+                <>
+                  {item.qty > 0 ? (
+                    <Word onClick={() => void adjust(item.id, { delta: roundUnit(item.qty / 2, item.unit) - item.qty, reason: 'used', note: 'about half left' })}>
+                      half left
+                    </Word>
+                  ) : null}
+                  {item.qty > 0 ? (
+                    <Word onClick={() => void adjust(item.id, { delta: roundUnit(item.qty / 4, item.unit) - item.qty, reason: 'used', note: 'almost gone' })}>
+                      almost gone
+                    </Word>
+                  ) : null}
+                  {item.packageContains ? (
+                    <Word onClick={() => void adjust(item.id, { delta: item.packageContains!, reason: 'restocked', note: `added 1 ${item.packageUnit ?? 'package'}` })}>
+                      added {item.packageUnit ? `a ${item.packageUnit}` : 'a package'}
+                    </Word>
+                  ) : (
+                    <Word onClick={() => void adjust(item.id, { delta: step, reason: 'restocked' })}>added {fmtAmt(step, item.unit)}</Word>
+                  )}
+                </>
+              )}
               {item.qty > 0 ? <Word onClick={() => void adjust(item.id, { delta: -item.qty, reason: 'used' })}>all gone</Word> : null}
             </>
           )}

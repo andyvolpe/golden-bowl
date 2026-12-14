@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { promptText } from '@core/index'
-import type { Gap, PromptName } from '@core/index'
+import type { Gap, PromptName, Readiness } from '@core/index'
 import { claudeLink } from '../lib/claude'
 import { useOnline, usePantry, useSessionUnverified, useWaitingCount } from '../data'
 import { cx } from '../lib/cx'
@@ -220,15 +220,42 @@ export function Foot({ parts }: { parts: { id: string; label: string; count?: nu
       .split(',')
       .map((id) => document.getElementById(id))
       .filter((e): e is HTMLElement => e !== null)
-    const io = new IntersectionObserver(
-      (entries) => {
-        const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
-        if (hit) setCurrent(hit.target.id)
-      },
-      { rootMargin: '-30% 0px -60% 0px' },
-    )
-    els.forEach((e) => io.observe(e))
-    return () => io.disconnect()
+    // The current part is the one filling most of the screen. Read on every scroll, so a long
+    // part stays current all the way through it.
+    let raf = 0
+    const read = () => {
+      raf = 0
+      const h = window.innerHeight
+      let id = els[0]?.id ?? ''
+      let best = -1
+      for (const e of els) {
+        const r = e.getBoundingClientRect()
+        const visible = Math.min(r.bottom, h) - Math.max(r.top, 0)
+        if (visible > best) {
+          best = visible
+          id = e.id
+        }
+      }
+      // At the end of the page the last part is current even when a taller one still shows above it.
+      const last = els[els.length - 1]
+      if (last) {
+        const r = last.getBoundingClientRect()
+        if (r.top < h * 0.6 && r.bottom <= h + 2) id = last.id
+      }
+      setCurrent(id)
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(read)
+    }
+    read()
+    // The page scrolls inside the layer, not the window: capture catches whichever element it is.
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true })
+      window.removeEventListener('resize', onScroll)
+      if (raf) cancelAnimationFrame(raf)
+    }
   }, [ids])
   return (
     <nav className={styles.foot} aria-label="Parts of the page">
@@ -248,6 +275,15 @@ export function Foot({ parts }: { parts: { id: string; label: string; count?: nu
       ))}
     </nav>
   )
+}
+
+/** Why a recipe is unsure: a line the app cannot check, or one with no pantry item behind it. */
+export function unsureWords(s: Readiness): string {
+  if (s.unknown[0]) return `Check the ${gapName(s.unknown[0])}.`
+  const u = s.untracked.map(gapName)
+  if (!u.length) return ''
+  const names = list(u)
+  return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${u.length === 1 ? 'is' : 'are'} not in the pantry.`
 }
 
 /** Scrolls to the part named in the hash once the page has something to scroll to. */

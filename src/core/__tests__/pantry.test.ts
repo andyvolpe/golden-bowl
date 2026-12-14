@@ -98,13 +98,25 @@ describe('readiness', () => {
     expect(r.state).toBe('short')
     expect(r.short.some((g) => g.ingredientName.includes('paprika'))).toBe(true)
   })
-  it('is ready when every tracked line is there, ignoring untracked and optional ones', () => {
+  it('is unsure, not ready, when a required line has no pantry item, and ignores optional ones', () => {
     const r = readiness([
       { ingredientPosition: 0, ingredientName: 'salt', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false, itemName: null, pantryItemId: null },
       { ingredientPosition: 1, ingredientName: 'flour', status: 'low', shortfall: null, unit: 'g', manual: false, optional: false, itemName: null, pantryItemId: null },
       { ingredientPosition: 2, ingredientName: 'chives', status: 'out', shortfall: 1, unit: '', manual: false, optional: true, itemName: null, pantryItemId: null },
     ])
-    expect(r).toMatchObject({ state: 'ready', short: [], unknown: [] })
+    expect(r).toMatchObject({ state: 'unknown', short: [], unknown: [] })
+    expect(r.untracked.map((g) => g.ingredientName)).toEqual(['salt'])
+  })
+  it('lists untracked lines, leaves optional ones out, and is ready once none remain', () => {
+    const line = (over: Partial<Gap>): Gap => ({ ingredientPosition: 0, ingredientName: 'butter', status: 'untracked', shortfall: null, unit: null, manual: false, optional: false, itemName: null, pantryItemId: null, ...over })
+    const r = readiness([line({}), line({ ingredientName: 'chives', optional: true }), line({ ingredientName: 'flour', status: 'have' })])
+    expect(r.state).toBe('unknown')
+    expect(r.untracked.map((g) => g.ingredientName)).toEqual(['butter'])
+    expect(readiness([line({ ingredientName: 'chives', optional: true }), line({ ingredientName: 'flour', status: 'have' })]).state).toBe('ready')
+  })
+  it('is short with untracked lines still reported', () => {
+    const r = readiness(gaps(recipe, pantry, 10))
+    expect(r.untracked).toBeDefined()
   })
   it('is unknown, not ready, when a line cannot be checked', () => {
     const r = readiness([

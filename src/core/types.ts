@@ -111,6 +111,15 @@ export function normalizeUnit(u: string): string {
 }
 
 /** A unit from the known set. Input is normalised first, so 'ct' becomes ''. */
+/** A unit as a cook writes it on a shopping line: normalised when known, kept as typed otherwise. */
+export const LooseUnit = z.preprocess((v) => {
+  if (typeof v !== 'string') return v
+  const n = normalizeUnit(v.trim())
+  if (KNOWN_UNITS.has(n)) return n
+  const one = normalizeUnit(n.replace(/s$/, ''))
+  return KNOWN_UNITS.has(one) ? one : n
+}, z.string().max(24))
+
 export const Unit = z.preprocess(
   (v) => (typeof v === 'string' ? normalizeUnit(v) : v),
   z.string().refine((s) => KNOWN_UNITS.has(s), { message: 'Unknown unit' }),
@@ -352,7 +361,7 @@ export const ShoppingLine = z.object({
   id: z.string(),
   name: z.string(),
   qty: z.number().nullable(),
-  unit: Unit.default(''),
+  unit: LooseUnit.default(''),
   note: z.string().nullable(),
   pantryItemId: z.string().nullable(),
   status: ShoppingStatus.default('open'),
@@ -369,7 +378,7 @@ export type ShoppingLine = z.infer<typeof ShoppingLine>
 export const ShoppingLineInput = z.object({
   name: z.string(),
   qty: z.number().nullable().optional(),
-  unit: Unit.optional(),
+  unit: LooseUnit.optional(),
   note: z.string().nullable().optional(),
   pantryItemId: z.string().nullable().optional(),
   /** A computed need replaces itself: when the open line's unit matches, qty becomes the larger of the two rather than the sum. */

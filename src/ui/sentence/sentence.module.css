@@ -253,6 +253,8 @@ button.item:hover, a.item:hover { background: color-mix(in srgb, var(--f-ink) 7%
 /* On a phone the prose becomes a list: one item a line, no dots, nothing wraps mid name. */
 @media (max-width: 599px) {
   .column { padding-top: 22px; padding-bottom: 120px; }
+  /* The cook foot is taller: the timer words of the last step must clear its fade. */
+  .cookLead { padding-bottom: 160px; }
   .head { margin-bottom: 48px; }
   .sentence { max-width: 12ch; }
   .run { line-height: 1.6; }

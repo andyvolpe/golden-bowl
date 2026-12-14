@@ -239,7 +239,7 @@ function CookView({
   if (!step) {
     return (
       <Layer field={field}>
-        <Head now={clockNow} right={<Word onClick={leave}>Leave</Word>} />
+        <Head now={clockNow} right={<Word onClick={leave}>Step away</Word>} />
         <p className={styles.sentence}>This recipe has no steps yet.</p>
         <p className={styles.actions}>
           <Word to={`${recipePath}/edit`}>Add steps</Word>
@@ -263,7 +263,7 @@ function CookView({
 
   return (
     <Layer field={field}>
-      <Head now={clockNow} right={<Word onClick={leave}>Leave</Word>} />
+      <Head now={clockNow} right={<Word onClick={leave}>Step away</Word>} />
 
       <div
         className={styles.progress}
@@ -278,7 +278,7 @@ function CookView({
         ))}
       </div>
 
-      <section className={styles.lead} key={idx}>
+      <section className={cx(styles.lead, styles.cookLead)} key={idx}>
         <p className={styles.eyebrow}>
           {recipe.title} · for {session.servings} · step {idx + 1} of {steps.length}
         </p>

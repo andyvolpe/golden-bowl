@@ -66,7 +66,7 @@
         "note": "after the eggs set, not before",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "kosher-salt"
       },
       {
         "position": 5,
@@ -76,7 +76,7 @@
         "note": "after cooking",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "black-pepper"
       },
       {
         "position": 6,
@@ -244,7 +244,7 @@
         "note": "about 3/4 tsp",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "kosher-salt"
       },
       {
         "position": 6,
@@ -264,7 +264,7 @@
         "note": "a pinch",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "flaky-salt"
       }
     ],
     "steps": [
@@ -469,7 +469,7 @@
         "note": "2.5 tbsp if using Morton",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "kosher-salt"
       },
       {
         "position": 10,
@@ -529,7 +529,7 @@
         "note": "to taste",
         "optional": false,
         "group": "To finish",
-        "pantryItemId": null
+        "pantryItemId": "black-pepper"
       }
     ],
     "steps": [
@@ -775,7 +775,7 @@
         "note": "",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "kosher-salt"
       },
       {
         "position": 12,
@@ -785,7 +785,7 @@
         "note": "",
         "optional": false,
         "group": "",
-        "pantryItemId": null
+        "pantryItemId": "black-pepper"
       },
       {
         "position": 13,

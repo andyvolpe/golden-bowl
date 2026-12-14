@@ -77,3 +77,7 @@ one per pantry item, named by the item, in buyable amounts.
   now brings it back with the typed values in one transaction (one `correction` row, note
   `re-added, was removed at 900 g`), and Home looks among removed items before settling for a
   suffix match, so "6 carrots" brings Carrots back rather than adding to Baby carrots.
+- 14 December 2026: a cold walk-through found the box understood only "number plus name" and two
+  core-loop buttons failed. Superseded in part by `speak-like-a-cook.md` (BOWL-18): the grammar
+  moved to `core/say.ts`, the matcher to `core/match.ts`, aisles to `core/aisle.ts`; shopping
+  lines take any unit word; readiness names untracked lines; Tonight knows today's cooks.

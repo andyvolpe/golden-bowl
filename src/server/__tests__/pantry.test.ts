@@ -148,6 +148,13 @@ describe('pantry.adjust', () => {
     expect(lines[0]!.note).toContain('Running low')
   })
 
+  it('removes the Running low line once a restock lifts the item above par', async () => {
+    await ctx.services.pantry.adjust({ pantryItemId: 'flour', clientId: cid(), reason: 'correction', source: 'ui', qty: 150 })
+    expect(await ctx.db.select().from(shoppingList)).toHaveLength(1)
+    await ctx.services.pantry.adjust({ pantryItemId: 'flour', clientId: cid(), reason: 'restocked', source: 'ui', delta: 2270 })
+    expect(await ctx.db.select().from(shoppingList)).toHaveLength(0)
+  })
+
   it('adds a level line when low and removes it when raised to half', async () => {
     await ctx.services.pantry.add({
       id: 'paprika', name: 'Paprika', category: 'spice', unit: 'jar', trackingMode: 'level',

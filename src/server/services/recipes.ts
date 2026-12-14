@@ -8,6 +8,7 @@ import {
   buildWithdrawalPlan,
   fmtAmt,
   gaps as coreGaps,
+  matchItem,
 } from '@core/index'
 import type { Db } from '../db/client'
 import { pantryItems, recipeIngredients, recipeSteps, recipes } from '../db/schema'
@@ -182,8 +183,17 @@ export function createRecipesService(db: Db) {
         await tx.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, input.id))
         await tx.delete(recipeSteps).where(eq(recipeSteps.recipeId, input.id))
         if (input.ingredients.length) {
+          // A line with no pantry link takes the live item its name matches ("butter" finds
+          // Unsalted butter, "parmesan" finds Parmigiano Reggiano), so readiness can check it.
+          const liveItems = (await tx.select().from(pantryItems).where(isNull(pantryItems.archivedAt))).map(toPantryItem)
+          const linked = input.ingredients.map((i) => {
+            if (i.pantryItemId) return i
+            const head = i.name.split(',')[0]!.trim()
+            const hit = head ? matchItem(liveItems, head) : null
+            return hit ? { ...i, pantryItemId: hit.id } : i
+          })
           await tx.insert(recipeIngredients).values(
-            input.ingredients.map((i) => ({
+            linked.map((i) => ({
               recipeId: input.id,
               position: i.position,
               name: i.name,

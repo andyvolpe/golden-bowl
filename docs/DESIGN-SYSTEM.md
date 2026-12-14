@@ -104,22 +104,40 @@ few.
 ## 5. The tell line
 
 One input per page, `Tell` in `shared.tsx`, placeholder "Search or add". A hairline under
-it, nothing else. The app parses what you type; it never guesses:
+it, nothing else. The app parses what you type; it never guesses. The grammar is `parseSay`
+in `core/say.ts`, pure and tested; Home acts on what it returns:
 
-- `3 lemons`, `500 g flour`: adds to the matching pantry item, or makes a new one. `5 onions`
-  finds Yellow onions, `3 carrots` finds Carrots and not Baby carrots: an exact name first,
-  then the same name in the other number, then the one item whose name ends with the words.
+- `3 lemons`, `500 g flour`, `a bag of spinach`, `a dozen eggs`, `two jars of honey`: adds to
+  the matching pantry item, or makes a new one. `5 onions` finds Yellow onions, `3 carrots`
+  finds Carrots and not Baby carrots, `parmesan` finds Parmigiano Reggiano, `chicken thighs`
+  finds the bone-in thighs (`matchItem` in `core/match.ts`: exact name, the other number,
+  the one item whose name ends with the words, the one item holding the words in a row, with
+  an alias table and a tie rule: the plain one wins, so `butter` is Unsalted butter). `1 kg`
+  typed against grams adds 1000 g; a new item typed in kg or lb is kept in grams.
+- A new item lands in its aisle from its name (`aisleFor` in `core/aisle.ts`: chicken is
+  meat in the fridge, spinach is produce, oil and vinegar are condiments, paprika is a spice)
+  and is tracked the way that aisle is: `half a bottle of white wine vinegar` makes a
+  level tracked bottle at half. The reply names the aisle and offers the item's page.
 - `5 onions` for an item still held in grams answers "Yellow onions, held in grams. Count one
   by one instead, 5 on hand." The word is one correction row, par and package cleared.
-  The same for `2 bags baby carrots`, and for grams typed against a counted item.
 - `6 carrots` when Carrots was removed brings it back with that count: "Back in the pantry:
-  6 carrots." Removed items are matched only after the live ones, so a live Baby carrots never
-  takes the line meant for a removed Carrots.
-- A name with no number: "No match for bananas. To put it in the pantry, say how many, such as
-  2 bananas. Or add it as a recipe."
+  6 carrots." Removed items are matched only after the live ones.
+- `used 2 lemons`, `used all the garlic`, `used half the butter`, `used most of the rice`,
+  `finished the milk`, `-2 lemons`: takes it off. `out of lemons`, `no more eggs`, `the milk
+  is gone`: sets it to nothing. A level item goes to out, half or low.
+- `I have 9 carrots`, `9 carrots left`, `set paprika to 2 jars`: sets the count.
+- `how much paprika`, `how many eggs do I have`, `any lemons?`, `paprika?`: the amount.
+- `remove chicken nuggets`: takes it out of the pantry, with Undo.
+- `add paprika to the list`, `need lemons`, `buy 2 lemons`: on the list.
+- `what can I make`, `what's for dinner`: tonight's answer, with Start cooking.
 - `cooked the ragu`, `made paprikash`: opens the recipe to settle the pantry.
 - `what is low`: a sentence listing what is low.
 - anything else: finds recipes and pantry items by name, or offers to add a recipe.
+
+Every reply that changed a quantity says the new total and ends in Undo, one correction row
+the other way. A sentence about something not in the pantry says so and offers the nearest
+names as words ("No butter in the pantry. Did you mean Peanut butter, Unsalted butter?").
+Replies clear when the owner moves to another part of the page.
 
 On a pantry item's page the line takes a number (`6`), a delta (`+2`, `−1`) or a level
 word. The reply is a sentence above the line. Suggestions appear under it as you type, as

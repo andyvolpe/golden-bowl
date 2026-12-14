@@ -2,12 +2,12 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { buyable, fmtAmt, gaps as computeGaps, readiness, scaleRecipe } from '@core/index'
+import { buyable, fmtAmt, gaps as computeGaps, readiness, scaleNote, scaleRecipe } from '@core/index'
 import { api } from '../api/client'
 import { addDays, announceDinnerChange, announceShoppingChange, dayWord, startCookSession, todayKey, useDinners, useOpenLines, usePantry, useResource } from '../data'
 import { cx } from '../lib/cx'
 import { errorMessage, words } from '../lib/labels'
-import { Confirm, Foot, Head, Layer, Word, gapName, list, useHour } from './shared'
+import { Confirm, Foot, gapName, Head, Layer, list, unsureWords, useHour, Word } from './shared'
 import styles from './sentence.module.css'
 
 export function Recipe() {
@@ -87,9 +87,13 @@ export function Recipe() {
         replace: true,
       }
     })
-    await api.shopping.add(lines)
-    announceShoppingChange()
-    setReply(<>{short.length === 1 ? 'It is' : `All ${short.length} are`} on the list.</>)
+    try {
+      await api.shopping.add(lines)
+      announceShoppingChange()
+      setReply(<>{short.length === 1 ? 'It is' : `All ${short.length} are`} on the list.</>)
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
   }
   async function remove() {
     setBusy(true)
@@ -149,7 +153,7 @@ export function Recipe() {
               ? 'Everything is here.'
               : state.state === 'short'
                 ? `Short ${list(short.map(gapName))}.`
-                : `Probably fine. ${state.unknown[0] ? `Check the ${gapName(state.unknown[0])}.` : ''}`}{' '}
+                : `Probably fine. ${unsureWords(state)}`}{' '}
           {short.length ? onList ? <span className={styles.muted}>On the list.</span> : <Word onClick={() => void putMissing()}>Add {short.length === 1 ? 'it' : 'missing'} to list</Word> : null}
           {reply ? <span className={styles.replyInline}> {reply}</span> : null}
         </p>
@@ -195,7 +199,8 @@ export function Recipe() {
                   <span className={cx(styles.item, styles.itemStatic, flag && styles.flagWord)}>
                     <span className={styles.qty}>{fmtAmt(amountOf.get(ing.position) ?? ing.amount, ing.unit)} </span>
                     {ing.name}
-                    {ing.note ? <span className={styles.muted}>, {ing.note}</span> : null}
+                    {ing.note ? <span className={styles.muted}>, {scaleNote(ing.note, r.servings, n)}</span> : null}
+                    {gap && !gap.optional && gap.status === 'untracked' ? <span className={styles.muted}>, not in the pantry</span> : null}
                     {ing.optional ? <span className={styles.muted}>, optional</span> : null}
                     {flag ? (gap.status === 'out' ? ', out' : ', short') : ''}
                   </span>

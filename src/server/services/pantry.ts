@@ -157,7 +157,8 @@ export async function applyAdjustment(
         ? 'Running low'
         : `Running low, ${fmtQty(newQty, row.unit)} left, par ${fmtQty(row.par, row.unit)}`,
     )
-  } else if (isLevel && newQty >= 0.5) {
+  } else if ((isLevel && newQty >= 0.5) || (!isLevel && delta > 0 && st === 'have')) {
+    // Back in stock: the line the app added on its own goes; a line the owner wrote stays.
     await removeAutoLine(tx, row.id)
   }
 

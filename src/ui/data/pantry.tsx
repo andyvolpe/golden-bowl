@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast'
 import { errorMessage } from '../lib/labels'
 import { useOnline, useQueue, startReplay } from './queue'
 import { setSessionUnverified, useSessionUnverified } from './session'
+import { announceShoppingChange } from './shopping'
 import { readPantrySnapshot, writePantrySnapshot } from './snapshot'
 import { submitAdjustment } from './submitAdjustment'
 import type { AdjustRequest } from './submitAdjustment'
@@ -124,6 +125,8 @@ export function PantryProvider({ children }: { children: ReactNode }) {
         if (e.type === 'acked') {
           const item = e.result.item
           commitServer((cur) => (cur.some((i) => i.id === item.id) ? cur.map((i) => (i.id === item.id ? item : i)) : cur))
+          // A drop to par adds a list line on the server, a restock above par removes it: the list follows.
+          announceShoppingChange()
         } else {
           toast(`That change did not save. ${e.message}`, 'clay')
           setTick((t) => t + 1)

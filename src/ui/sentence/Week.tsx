@@ -181,7 +181,11 @@ export function Week({
                     <>
                       {r.title}
                       {d?.servings && d.servings !== r.servings ? <span className={styles.qty}> for {d.servings}</span> : null}
-                      {flag ? <span className={styles.qty}>, {flag}</span> : null}
+                      {key === today && recentCooks.some((c) => c.recipeId === r.id && dateKey(new Date(c.at)) === today) ? (
+                        <span className={styles.qty}>, cooked</span>
+                      ) : flag ? (
+                        <span className={styles.qty}>, {flag}</span>
+                      ) : null}
                       {d?.note ? <span className={styles.muted}>, {d.note}</span> : null}
                     </>
                   ) : d?.note ? (

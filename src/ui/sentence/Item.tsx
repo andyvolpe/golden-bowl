@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { PantryCategory, fmtAmt, fmtQty, isCount, levelFromQty, pluralUnit, roundUnit } from '@core/index'
+import { fmtAmt, fmtQty, isCount, levelFromQty, matchItem, PantryCategory, pluralUnit, roundUnit, unitOf } from '@core/index'
 import type { Adjustment, Level, Location, PantryItem } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { PantryPatch } from '../api/client'
@@ -14,7 +14,6 @@ import { useQueue } from '../data/queue'
 import { useToast } from '../components'
 import { cx } from '../lib/cx'
 import { LOCATIONS, errorMessage, itemStatus, quantityText, stepFor, words } from '../lib/labels'
-import { matchItem, unitOf } from '../lib/parseLine'
 import { relativeTime } from '../lib/time'
 import { Editable, Foot, Head, Layer, Tell, Word, useHour } from './shared'
 import styles from './sentence.module.css'
@@ -283,7 +282,7 @@ export function Item() {
       <Tell
         onTell={tell}
         reply={reply}
-        placeholder={isLevel ? 'full, half, low or out' : offerCounts ? `Set amount in ${unitWord}, or say how many` : `Set amount, in ${unitWord}`}
+        placeholder={isLevel ? 'full, half, low or out' : offerCounts ? `Set amount in ${unitWord}, or say how many` : isCount(item.unit) ? `How many${item.unit ? ` ${pluralUnit(item.unit, 2)}` : ''} do you have now?` : `Set amount, in ${unitWord}`}
         label={`Set the ${isLevel ? 'level' : 'quantity'} of ${item.name}`}
         examples={isLevel ? [] : ['6', '+2', `${MINUS}1`]}
       />

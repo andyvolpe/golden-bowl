@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cookLog, recipeIngredients, recipeSteps } from '../db/schema'
-import { cid, makeTestServices } from './helpers'
+import { cid, flour, makeTestServices } from './helpers'
 
 type Ctx = Awaited<ReturnType<typeof makeTestServices>>
 let ctx: Ctx
@@ -51,6 +51,25 @@ describe('recipes.save', () => {
     expect(await ctx.db.select().from(recipeIngredients)).toHaveLength(1)
     expect(await ctx.db.select().from(recipeSteps)).toHaveLength(1)
     expect(await ctx.services.recipes.list()).toHaveLength(1)
+  })
+
+  it('links an unlinked ingredient to the live pantry item its name matches', async () => {
+    await ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'seed' })
+    await ctx.services.pantry.add({ ...flour, id: 'unsalted-butter', name: 'Unsalted butter', unit: 'g', qty: 250, packageUnit: null, packageContains: null, category: 'dairy', location: 'fridge', clientId: cid(), source: 'seed' })
+    await ctx.services.pantry.add({ ...flour, id: 'old-butter', name: 'Butter', archivedAt: null, clientId: cid(), source: 'seed' })
+    await ctx.services.pantry.archive('old-butter')
+    const { recipe: saved } = await ctx.services.recipes.save(
+      recipe({
+        ingredients: [
+          { position: 0, name: 'Bread', amount: 2, unit: 'slice', note: '', optional: false, group: '', pantryItemId: null },
+          { position: 1, name: 'butter, softened', amount: 10, unit: 'g', note: '', optional: false, group: '', pantryItemId: null },
+          { position: 2, name: 'flour', amount: 10, unit: 'g', note: '', optional: false, group: '', pantryItemId: 'flour' },
+        ],
+      }),
+    )
+    const links = saved.ingredients.map((i) => i.pantryItemId)
+    // Bread has no item. Butter finds the live Unsalted butter, never the removed Butter. An explicit link is kept.
+    expect(links).toEqual([null, 'unsalted-butter', 'flour'])
   })
 
   it('returns ingredients and steps ordered by position', async () => {

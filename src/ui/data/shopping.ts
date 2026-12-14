@@ -9,6 +9,12 @@ export function announceShoppingChange() {
   window.dispatchEvent(new Event(EVENT))
 }
 
+/** Run `cb` whenever the list changes anywhere on the page. Returns the unsubscribe. */
+export function onShoppingChange(cb: () => void): () => void {
+  window.addEventListener(EVENT, cb)
+  return () => window.removeEventListener(EVENT, cb)
+}
+
 /** Lines still to buy: open, not yet ordered. */
 export const isOpen = (l: ShoppingLine) => l.status === 'open'
 

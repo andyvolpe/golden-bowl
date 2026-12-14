@@ -10,6 +10,12 @@ beforeEach(async () => {
 afterEach(() => ctx.close())
 
 describe('shopping', () => {
+  it('takes a unit word the pantry does not know, as a cook writes it on a list', async () => {
+    // A level item's package word reaches the list as "package"; the whole week's add once failed on it.
+    const lines = await ctx.services.shopping.add([{ name: 'Paprika', qty: 1, unit: 'package' }, { name: 'Flour', qty: 1, unit: 'bags' }])
+    expect(lines.map((l) => l.unit)).toEqual(['package', 'bag'])
+  })
+
   it('merges adds by slug and sums quantities in the same unit', async () => {
     await ctx.services.shopping.add([{ name: 'Yellow Onion', qty: 2 }])
     await ctx.services.shopping.add([{ name: 'yellow onion', qty: 3 }])

@@ -54,3 +54,28 @@ describe2('scaleRecipe servings', () => {
     expect2(scaleRecipe2(paprikash, 5).servings).toBe(5)
   })
 })
+
+import { scaleNote } from '../scaling'
+
+describe('scaleNote', () => {
+  it('scales an about phrase', () => {
+    expect(scaleNote('about 1100 g', 10, 6)).toBe('about 660 g')
+    expect(scaleNote('large, about 1100 g', 10, 6)).toBe('large, about 660 g')
+  })
+  it('marks other numbers as written for the original servings', () => {
+    expect(scaleNote('two 17.6 oz bags of Bechtle', 10, 6)).toBe('two 17.6 oz bags of Bechtle, for 10')
+    expect(scaleNote('or 1 green bell pepper', 10, 6)).toBe('or 1 green bell pepper, for 10')
+  })
+  it('scales the phrase and still marks the other numbers', () => {
+    expect(scaleNote('about 500 g, or 2 cans', 10, 5)).toBe('about 250 g, or 2 cans, for 10')
+  })
+  it('rounds count units whole and kg to two decimals', () => {
+    expect(scaleNote('about 3 cloves', 10, 4)).toBe('about 1 cloves')
+    expect(scaleNote('about 1.5 kg', 10, 6)).toBe('about 0.9 kg')
+  })
+  it('leaves a note with no digits, an empty note, or the same count alone', () => {
+    expect(scaleNote('finely diced', 10, 6)).toBe('finely diced')
+    expect(scaleNote('', 10, 6)).toBe('')
+    expect(scaleNote('about 1100 g', 10, 10)).toBe('about 1100 g')
+  })
+})

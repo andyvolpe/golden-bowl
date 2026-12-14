@@ -13,6 +13,6 @@ export {
   writeCookSession,
 } from './cookSession'
 export type { StoredCookSession } from './cookSession'
-export { useShoppingCount, isOpen, useOpenLines, useRefetchOnReturn, announceShoppingChange } from './shopping'
+export { useShoppingCount, isOpen, useOpenLines, useRefetchOnReturn, announceShoppingChange, onShoppingChange } from './shopping'
 export { readTonight, setTonight, useTonight } from './tonight'
 export { addDays, announceDinnerChange, dateKey, dayWord, pastDayWord, todayKey, useDinners } from './dinners'

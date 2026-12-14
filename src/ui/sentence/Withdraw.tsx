@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { fmtAmt, fmtQty, isCount, pluralUnit } from '@core/index'
+import { fmtAmt, fmtQty, isCount, matchItem, pluralUnit } from '@core/index'
 import type { Level, WithdrawalLine, WithdrawalPlan } from '@core/index'
 import { api } from '../api/client'
 import { useToast } from '../components'
@@ -42,7 +42,7 @@ export function Withdraw({
 }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const { reload } = usePantry()
+  const { items, reload } = usePantry()
   const [plan, setPlan] = useState<WithdrawalPlan | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [lines, setLines] = useState<Record<string, LineState>>({})
@@ -131,7 +131,7 @@ export function Withdraw({
         {plan ? (
           <p className={styles.actions}>
             <Word onClick={() => void submit(false)} disabled={busy} className={styles.primary}>
-              Confirm {ticked}
+              Take out {ticked === 0 ? 'nothing' : ticked === 1 ? 'the 1 ticked' : `the ${ticked} ticked`}
             </Word>
             <span className={styles.sep}> · </span>
             <Word onClick={() => void submit(true)} disabled={busy}>
@@ -139,7 +139,7 @@ export function Withdraw({
             </Word>
             <span className={styles.sep}> · </span>
             <Word onClick={onBack} disabled={busy}>
-              Back
+              Back to steps
             </Word>
           </p>
         ) : null}
@@ -241,6 +241,15 @@ export function Withdraw({
             ))}
           </p>
           <p className={styles.runQuiet}>
+            {(() => {
+              const hit = plan.untracked.map((u) => ({ u, it: matchItem(items, u.ingredientName.split(',')[0]!.trim()) })).find((x) => x.it)
+              return hit?.it ? (
+                <>
+                  {hit.u.ingredientName} is <Word to={`/pantry/${encodeURIComponent(hit.it.id)}`}>{hit.it.name}</Word> in the pantry. Save the recipe once and the
+                  line links to it.{' '}
+                </>
+              ) : null
+            })()}
             To track one, add it on Home with an amount, such as{' '}
             <Word to={`/?tell=${encodeURIComponent(`2 ${plan.untracked[0]!.ingredientName}`)}`}>2 {plan.untracked[0]!.ingredientName}</Word>. Your cook is
             kept.
