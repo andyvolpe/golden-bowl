@@ -150,10 +150,10 @@ function Editor({ recipe: original }: { recipe: Recipe | null }) {
           <Editable label="Total time" value={timeTotal} placeholder="total time" onSave={(v) => setTimeTotal(v)} />
           {', '}
           <Editable label="Active time" value={timeActive} placeholder="active time" onSave={(v) => setTimeActive(v)} />
-          {' hands on. Tagged '}
-          <Editable label="Tags" value={tags} placeholder="nothing" onSave={(v) => setTags(v)} />
+          {tags.trim() ? ' hands on. Tagged ' : ' hands on. '}
+          <Editable label="Tags" value={tags} placeholder="Add tags" onSave={(v) => setTags(v)} />
           {'. '}
-          <Editable label="Subtitle" value={subtitle} placeholder="subtitle" onSave={(v) => setSubtitle(v)} />
+          <Editable label="Subtitle" value={subtitle} placeholder="Add a subtitle" onSave={(v) => setSubtitle(v)} />
         </p>
         <p className={styles.actions}>
           <Word onClick={() => void keep()} disabled={busy} className={styles.primary}>

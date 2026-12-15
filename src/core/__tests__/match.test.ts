@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchItem, singularName, unitOf } from '../match'
+import { matchItem, singularName, unitOf, alternatives, asPackageOf } from '../match'
 
 const it_ = (name: string, archivedAt: string | null = null) => ({ name, archivedAt })
 const names = (r: { name: string } | null) => r?.name ?? null
@@ -109,5 +109,31 @@ describe('the plain one wins a tie', () => {
   it('still returns null when neither, or both, are plain', () => {
     expect(matchItem([it_('Baby carrots'), it_('Rainbow carrots')], 'carrots')).toBeNull()
     expect(matchItem([it_('Large eggs'), it_('Fresh eggs')], 'eggs')).toBeNull()
+  })
+})
+
+describe('alternatives', () => {
+  it('splits the stand-ins a line offers, in either spelling', () => {
+    expect(alternatives('lard, or neutral oil')).toEqual(['lard', 'neutral oil'])
+    expect(alternatives('sharp cheddar or gruyere, grated')).toEqual(['sharp cheddar', 'gruyere'])
+    expect(alternatives('chives or scallion greens, sliced')).toEqual(['chives', 'scallion greens'])
+  })
+  it('leaves an "or" inside a note alone', () => {
+    expect(alternatives('ground pork, shoulder or belly')).toEqual(['ground pork'])
+    expect(alternatives('all purpose flour')).toEqual(['all purpose flour'])
+  })
+})
+
+describe('asPackageOf', () => {
+  const butter = { id: 'b', name: 'Unsalted butter', packageUnit: 'stick', archivedAt: null }
+  const flour = { id: 'f', name: 'Flour', packageUnit: 'bag', archivedAt: null }
+  it('reads "sticks butter" as sticks of the butter', () => {
+    expect(asPackageOf([butter, flour], 'sticks butter')).toEqual({ item: butter, packageUnit: 'stick' })
+    expect(asPackageOf([butter, flour], 'stick of butter')?.item.id).toBe('b')
+  })
+  it('is null when the word is not that item\'s package, or nothing follows it', () => {
+    expect(asPackageOf([butter, flour], 'bags butter')).toBeNull()
+    expect(asPackageOf([butter, flour], 'sticks')).toBeNull()
+    expect(asPackageOf([{ ...butter, archivedAt: '2026-01-01' }], 'sticks butter')).toBeNull()
   })
 })

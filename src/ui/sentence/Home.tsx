@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { RecipeCategory, aisleFor, conv, family, fmtAmt, fmtQty, isCount, matchItem, packageDefaultsFor, parseSay, pluralUnit, readiness, roundUnit } from '@core/index'
+import { RecipeCategory, aisleFor, conv, family, fmtAmt, fmtQty, isCount, asPackageOf, matchItem, packageDefaultsFor, toldInItemUnit, parseSay, pluralUnit, readiness, roundUnit } from '@core/index'
 import type { CookLogEntry, Gap, PantryItem, ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { RecipeSummary } from '../api/client'
@@ -237,11 +237,15 @@ export function Home() {
   const findLive = (name: string) => matchItem(live, name)
   const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
 
-  /** The told amount in the item's unit, or null when the families differ: never guessed. */
-  const inItemUnit = (it: PantryItem, qty: number, unit: string): number | null => {
-    if (unit === it.unit || (unit === '' && isCount(it.unit))) return qty
-    const c = conv(qty, unit, it.unit)
-    return c === null ? null : roundUnit(c, it.unit)
+  /** The told amount in the item's unit, with a note when it came by the item's package. Null when it would be a guess. */
+  const inItemUnit = (it: PantryItem, qty: number, unit: string) => toldInItemUnit(it, qty, unit)
+
+  /** "2 sticks butter" names no item as such: read it as 2 sticks of the item packed that way. */
+  const resolve = (name: string, unit: string, exact = false): { it: PantryItem | null; unit: string } => {
+    const it = exact ? matchItem(live, name, { suffix: false }) : findLive(name)
+    if (it) return { it, unit }
+    const pk = asPackageOf(live, name)
+    return pk ? { it: pk.item, unit: pk.packageUnit } : { it: null, unit }
   }
 
   /** A reply that says what changed, the new amount, and one word to undo it. */
@@ -490,7 +494,7 @@ export function Home() {
         return
       }
       case 'used': {
-        const it = findLive(say.name)
+        const { it, unit } = resolve(say.name, say.unit)
         if (!it) return noMatch(say.name)
         if (it.trackingMode === 'level') {
           const lv = say.portion === 'all' ? 'out' : say.portion === 'half' ? 'half' : say.portion === 'most' || say.portion === 'some' ? 'low' : null
@@ -499,8 +503,11 @@ export function Home() {
           return
         }
         let after: number
+        let pkgNote: string | null = null
         if (say.qty !== null) {
-          const n = inItemUnit(it, say.qty, say.unit)
+          const told = inItemUnit(it, say.qty, unit)
+          const n = told?.amount ?? null
+          pkgNote = told?.note ?? null
           if (n === null) {
             setReply(
               <>
@@ -520,20 +527,21 @@ export function Home() {
           setReply(<><Word to={ilink(it)}>{it.name}</Word>, already out. {listWord(it)}</>)
           return
         }
-        const note = say.portion && say.qty === null ? `used ${say.portion}` : undefined
+        const note = say.portion && say.qty === null ? `used ${say.portion}` : (pkgNote ?? undefined)
         if (await adjust(it.id, { delta: after - it.qty, reason: 'used', ...(note ? { note } : {}) })) {
-          changed(it, after === 0 ? 'all gone' : `${fmtAmt(it.qty - after, it.unit)} used`, it.qty, after, after === 0 ? listWord(it) : undefined)
+          changed(it, after === 0 ? 'all gone' : `${pkgNote ?? fmtAmt(it.qty - after, it.unit)} used`, it.qty, after, after === 0 ? listWord(it) : undefined)
         }
         return
       }
       case 'have': {
-        const it = findLive(say.name)
+        const { it, unit: told } = resolve(say.name, say.unit)
         if (!it) {
           if (await bringBack(say.name, say.qty, say.unit)) return
           return createNew(say.name, say.qty, say.unit, null)
         }
         if (it.trackingMode === 'level') return setReply(levelReply(it))
-        const n = inItemUnit(it, say.qty, say.unit)
+        const tn = inItemUnit(it, say.qty, told)
+        const n = tn?.amount ?? null
         if (n === null) {
           const { unit, qty } = say
           setReply(
@@ -551,11 +559,11 @@ export function Home() {
           setReply(<><Word to={ilink(it)}>{it.name}</Word>, already at {fmtAmt(n, it.unit)}.</>)
           return
         }
-        if (await adjust(it.id, { qty: n, reason: 'correction' })) changed(it, null, it.qty, n)
+        if (await adjust(it.id, { qty: n, reason: 'correction', ...(tn?.note ? { note: tn.note } : {}) })) changed(it, tn?.note ?? null, it.qty, n)
         return
       }
       case 'add': {
-        let it = matchItem(live, say.name, { suffix: false })
+        let { it, unit: told } = resolve(say.name, say.unit, true)
         if (!it) {
           // No live item by that name. A removed Carrots outranks a live Baby carrots, so look at
           // everything before settling for the suffix match; a removed hit comes back, not a twin.
@@ -576,7 +584,8 @@ export function Home() {
           )
           return
         }
-        const n = inItemUnit(it, say.qty, say.unit)
+        const tn = inItemUnit(it, say.qty, told)
+        const n = tn?.amount ?? null
         if (n === null) {
           // Held in one unit, told in another family: nothing is added. The owner either says it in
           // the item's unit, or switches the item to theirs from now on, one word.
@@ -594,7 +603,7 @@ export function Home() {
           )
           return
         }
-        if (await adjust(it.id, { delta: n, reason: 'restocked' })) changed(it, `${fmtAmt(n, it.unit)} added`, it.qty, it.qty + n)
+        if (await adjust(it.id, { delta: n, reason: 'restocked', ...(tn?.note ? { note: tn.note } : {}) })) changed(it, `${tn?.note ?? fmtAmt(n, it.unit)} added`, it.qty, it.qty + n)
         return
       }
       case 'lookup': {
@@ -778,10 +787,13 @@ export function Home() {
       <section id="list" className={styles.part}>
         <h2 className={styles.caps}><Icon name="basket" />List</h2>
         {open.length === 0 ? (
-          <p className={cx(styles.run, styles.empty)}>
-            <Icon name="basket" size={36} />
-            Nothing to buy.
-          </p>
+          // Coming back from Put away the list is empty for the moment before it loads: say nothing until it has.
+          shopping.data === undefined && !shopping.error ? null : (
+            <p className={cx(styles.run, styles.empty)}>
+              <Icon name="basket" size={36} />
+              Nothing to buy.
+            </p>
+          )
         ) : (
           <p className={styles.run}>
             {open.map((l, k) => (

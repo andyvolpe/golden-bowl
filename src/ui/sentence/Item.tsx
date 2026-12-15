@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { fmtAmt, fmtQty, isCount, levelFromQty, matchItem, PantryCategory, pluralUnit, roundUnit, unitOf } from '@core/index'
+import { fmtAmt, fmtQty, isCount, levelFromQty, matchItem, PantryCategory, pluralUnit, roundUnit, singularName, toldInItemUnit, unitOf } from '@core/index'
 import type { Adjustment, Level, Location, PantryItem } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { PantryPatch } from '../api/client'
@@ -114,6 +114,29 @@ export function Item() {
     if (tail) {
       // "5 onions" or "8 stalks" on an item held in grams: the owner says what they have, the unit follows.
       const [first = '', ...rest] = tail.split(/\s+/)
+      // "2 sticks" on an item whose package is a stick: the package says how much that is.
+      if (item!.packageUnit && singularName(first) === singularName(item!.packageUnit)) {
+        const pkgName = rest.join(' ')
+        if (!pkgName || pkgName === 'of' || matchItem([item!], pkgName.replace(/^of\s+/, '')) !== null) {
+          const told = toldInItemUnit(item!, n, first)
+          if (told) {
+            const said = `${told.note ?? fmtQty(n, first)}, ${fmtQty(told.amount, item!.unit)}`
+            const note = told.note ?? undefined
+            if (m[1] === '+') {
+              await adjust(item!.id, { delta: told.amount, reason: 'restocked', ...(note ? { note } : {}) })
+              setReply(<>Added {said}.</>)
+            } else if (m[1] === '-') {
+              const took = Math.min(told.amount, item!.qty)
+              await adjust(item!.id, { delta: -took, reason: 'used', ...(note ? { note } : {}) })
+              setReply(<>Took {said}.</>)
+            } else {
+              await adjust(item!.id, { qty: told.amount, reason: 'correction', ...(note ? { note } : {}) })
+              setReply(<>Set to {said}.</>)
+            }
+            return
+          }
+        }
+      }
       const u = unitOf(first)
       const unit = u ?? ''
       const name = (u === null ? [first, ...rest] : rest).join(' ')

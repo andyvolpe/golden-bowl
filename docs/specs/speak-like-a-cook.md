@@ -137,7 +137,13 @@ pantry up to date I would keep using it." Its findings fixed the same day: readi
 ready with an untracked line; the list and the lead sentence did not refresh after a change
 elsewhere on the page; the nav highlight; a restock above par now removes the auto line.
 
-Left for later, from that review: substitutes in a line ("lard, or neutral oil") are not
-checked against the second item; cook mode does not warn before step one that the recipe is
-short; the item page refuses "2 sticks" even when the package is known; the recipe form's
-"Tagged nothing" and Method placeholder; the one second "Nothing to buy" after Put away.
+Left for later from that review, then taken as BOWL-21 on 15 December 2026: a line that offers
+a stand-in ("lard, or neutral oil", "sharp cheddar or gruyere") is covered when the pantry holds
+enough of either, readiness and the withdrawal plan agreeing on which (core `resolveItem`; an
+"or" after a comma, as in "ground pork, shoulder or belly", is a note and names nothing); cook
+mode says before step one when the recipe is short or unsure, the same words as the recipe
+page; the item page and the Home box take a count of the item's own package ("2 sticks" of
+butter packed in 113 g sticks lands as 226 g, the sticks named in the ledger note, core
+`toldInItemUnit` and `asPackageOf`); the recipe form reads "Add tags" and "Add a subtitle"
+instead of "Tagged nothing"; the list says nothing rather than "Nothing to buy" in the moment
+before it has loaded.

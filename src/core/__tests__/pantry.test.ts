@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { fillRatio, gaps, ingredientStatus, mergeShortfalls, readiness, status } from '../pantry'
+import { fillRatio, gaps, ingredientStatus, mergeShortfalls, readiness, status, toldInItemUnit } from '../pantry'
 import type { Gap } from '../types'
-import { item, loadPantry, loadRecipes } from './helpers'
+import { item, loadPantry, loadRecipes, withItem } from './helpers'
 
 describe('status', () => {
   it('is out at zero, low at par, have above par', () => {
@@ -186,5 +186,40 @@ describe('mergeShortfalls', () => {
       g({ pantryItemId: 'paprika-sweet', itemName: 'Sweet paprika', status: 'out', shortfall: null, unit: 'jar' }),
     ])
     expect(merged).toEqual([{ pantryItemId: 'paprika-sweet', name: 'Sweet paprika', shortfall: null, unit: 'jar', manual: false }])
+  })
+})
+
+describe('toldInItemUnit', () => {
+  const butter = item({ id: 'b', name: 'Unsalted butter', unit: 'g', qty: 454, packageUnit: 'stick', packageContains: 113 })
+  it('takes the item unit and its family as before', () => {
+    expect(toldInItemUnit(butter, 250, 'g')).toEqual({ amount: 250, note: null })
+    expect(toldInItemUnit(butter, 1, 'lb')).toMatchObject({ amount: 454 })
+  })
+  it('reads the item package by what it holds, and says so', () => {
+    expect(toldInItemUnit(butter, 2, 'sticks')).toEqual({ amount: 226, note: '2 sticks' })
+    expect(toldInItemUnit(butter, 1, 'stick')).toEqual({ amount: 113, note: '1 stick' })
+  })
+  it('never guesses across families or without a package', () => {
+    expect(toldInItemUnit(butter, 2, 'cup')).toBeNull()
+    expect(toldInItemUnit(item({ id: 'l', name: 'Lard', unit: 'g' }), 2, 'sticks')).toBeNull()
+  })
+})
+
+describe('gaps with a stand-in', () => {
+  const recipe = loadRecipes()['chicken-paprikash']!
+  const lardLine = (gs: Gap[]) => gs.find((g) => g.ingredientName.startsWith('lard'))!
+  it('is covered by the neutral oil when the lard is out and the oil is tracked by level', () => {
+    const pantry = withItem(loadPantry(), item({ id: 'neutral-oil', name: 'Neutral oil', unit: 'bottle', qty: 1, par: 0.25, trackingMode: 'level', packageUnit: 'bottle', packageContains: 950 }))
+    const g = lardLine(gaps(recipe, pantry, 10))
+    expect(g).toMatchObject({ pantryItemId: 'neutral-oil', itemName: 'Neutral oil', status: 'have', shortfall: null, manual: false })
+    expect(readiness(gaps(recipe, pantry, 10)).short.map((x) => x.pantryItemId)).not.toContain('lard')
+  })
+  it('stays with the lard when the oil cannot be counted against grams', () => {
+    // The corpus oil is 950 ml: a different family, so it never stands in silently.
+    expect(lardLine(gaps(recipe, loadPantry(), 10))).toMatchObject({ pantryItemId: 'lard', status: 'out', shortfall: 55 })
+  })
+  it('keeps the linked item when it covers the line', () => {
+    const pantry = withItem(loadPantry(), item({ id: 'lard', name: 'Lard', unit: 'g', qty: 500, par: 200 }))
+    expect(lardLine(gaps(recipe, pantry, 10))).toMatchObject({ pantryItemId: 'lard', status: 'have' })
   })
 })

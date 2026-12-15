@@ -24,6 +24,21 @@ const singularWord = (w: string): string =>
     .replace(/oes$/, 'o')
     .replace(/([^s])s$/, '$1')
 
+/**
+ * The things an ingredient line offers as one another's stand-in: "lard, or neutral oil" and
+ * "sharp cheddar or gruyere, grated" each name two; "ground pork, shoulder or belly" names one,
+ * since the "or" there sits in a note after the comma. The first is the line's own name.
+ */
+export function alternatives(name: string): string[] {
+  const [head = '', ...rest] = name.split(',')
+  const out = head.split(/\s+or\s+/i)
+  for (const seg of rest) {
+    const m = /^\s*or\s+(.+)$/i.exec(seg)
+    if (m) out.push(...m[1]!.split(/\s+or\s+/i))
+  }
+  return out.map((s) => s.trim()).filter(Boolean)
+}
+
 /** The normalised form used for comparing names: lower case, each word singular. "Yellow onions" is "yellow onion". */
 export function singularName(name: string): string {
   return name.trim().toLowerCase().split(/\s+/).filter(Boolean).map(singularWord).join(' ')
@@ -123,4 +138,22 @@ export function matchItem<T extends { name: string; archivedAt?: string | null }
     }
   }
   return null
+}
+
+/**
+ * A typed name read as packages of an item: "2 sticks butter" says sticks, and Unsalted butter is
+ * packed in sticks, so it is that item and its package. The first word must be the package of the
+ * one item the remaining words name. Null otherwise.
+ */
+export function asPackageOf<T extends { name: string; packageUnit: string | null; archivedAt?: string | null }>(
+  items: T[],
+  name: string,
+): { item: T; packageUnit: string } | null {
+  const [first = '', ...rest] = name.trim().toLowerCase().split(/\s+/)
+  const tail = rest.join(' ').replace(/^of\s+/, '')
+  if (!first || !tail) return null
+  const word = singularName(first)
+  const live = items.filter((i) => !i.archivedAt && i.packageUnit && singularName(i.packageUnit) === word)
+  const hit = matchItem(live, tail)
+  return hit && hit.packageUnit ? { item: hit, packageUnit: hit.packageUnit } : null
 }

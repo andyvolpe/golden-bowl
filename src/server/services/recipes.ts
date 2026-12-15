@@ -8,6 +8,7 @@ import {
   buildWithdrawalPlan,
   fmtAmt,
   gaps as coreGaps,
+  alternatives,
   matchItem,
 } from '@core/index'
 import type { Db } from '../db/client'
@@ -185,12 +186,15 @@ export function createRecipesService(db: Db) {
         if (input.ingredients.length) {
           // A line with no pantry link takes the live item its name matches ("butter" finds
           // Unsalted butter, "parmesan" finds Parmigiano Reggiano), so readiness can check it.
+          // A line that offers a stand-in ("lard, or neutral oil") links to the first one found.
           const liveItems = (await tx.select().from(pantryItems).where(isNull(pantryItems.archivedAt))).map(toPantryItem)
           const linked = input.ingredients.map((i) => {
             if (i.pantryItemId) return i
-            const head = i.name.split(',')[0]!.trim()
-            const hit = head ? matchItem(liveItems, head) : null
-            return hit ? { ...i, pantryItemId: hit.id } : i
+            for (const alt of alternatives(i.name)) {
+              const hit = matchItem(liveItems, alt)
+              if (hit) return { ...i, pantryItemId: hit.id }
+            }
+            return i
           })
           await tx.insert(recipeIngredients).values(
             linked.map((i) => ({

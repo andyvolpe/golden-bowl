@@ -219,6 +219,8 @@ button.item:hover, a.item:hover { background: color-mix(in srgb, var(--f-ink) 7%
 .itemOpen { color: var(--f-accent); }
 .qty { color: var(--f-ink3); font-variant-numeric: tabular-nums; }
 .flagWord, .flagWord .qty, .flagWord.item { color: var(--f-accent); }
+/* The readiness line cook mode says before step one: a breath between it and the step. */
+.cookWarn { margin-bottom: clamp(18px, 3vh, 30px); }
 .muted { color: var(--f-ink3); }
 .acts {
   display: block;

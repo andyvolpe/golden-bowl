@@ -1,7 +1,8 @@
 /** Stock status, fill ratio, and gaps. Pure. */
+import { alternatives, matchItem, singularName } from './match'
 import { findTypicalPackage } from './packages'
 import { scaleAmount } from './scaling'
-import { conv, family, pluralUnit, roundUnit } from './units'
+import { conv, family, isCount, pluralUnit, roundUnit } from './units'
 import type { Gap, Ingredient, PantryItem, Recipe, Shortfall, StockStatus } from './types'
 
 /** qty 0 is out; qty at or below par is low; else have. Level items store packages with par 0.25. */
@@ -61,6 +62,46 @@ export function toItemUnit(amount: number, ingredientUnit: string, item: PantryI
   return null
 }
 
+/**
+ * What a cook told the box, in the item's unit: the same unit as is, the same family by `conv`,
+ * or the item's own package by what it holds ("2 sticks" of butter packed in 113 g sticks is
+ * 226 g, and the note says so). Anything else is null: never a guessed density.
+ */
+export function toldInItemUnit(item: PantryItem, qty: number, unit: string): { amount: number; note: string | null } | null {
+  if (unit === item.unit || (unit === '' && isCount(item.unit))) return { amount: qty, note: null }
+  const c = conv(qty, unit, item.unit)
+  if (c !== null) return { amount: roundUnit(c, item.unit), note: null }
+  const { packageUnit, packageContains } = item
+  if (packageUnit && packageContains && packageContains > 0 && unit && singularName(unit) === singularName(packageUnit) && item.unit !== packageUnit) {
+    const word = qty === 1 ? packageUnit : pluralUnit(packageUnit, qty) === packageUnit ? `${packageUnit}s` : pluralUnit(packageUnit, qty)
+    return { amount: roundUnit(qty * packageContains, item.unit), note: `${qty} ${word}` }
+  }
+  return null
+}
+
+/** A gap that needs nothing more from the pantry: there, and enough of it, counted. */
+const covered = (g: Gap): boolean => g.status !== 'untracked' && g.status !== 'out' && g.shortfall === null && !g.manual
+
+/**
+ * The pantry item a line is checked against. Its linked item when that covers it, or when nothing
+ * else does. When the line offers a stand-in ("lard, or neutral oil") and the linked item falls
+ * short, the first stand-in the pantry holds enough of takes its place, so the recipe is not
+ * called short for want of the one when the other is there.
+ */
+export function resolveItem(ing: Ingredient, items: PantryItem[], servings: number, recipeServings: number): PantryItem | null {
+  const primary = ing.pantryItemId ? (items.find((i) => i.id === ing.pantryItemId) ?? null) : null
+  if (primary && covered(ingredientStatus(ing, primary, servings, recipeServings))) return primary
+  const alts = alternatives(ing.name)
+  if (alts.length < 2) return primary
+  const live = items.filter((i) => !i.archivedAt)
+  for (const alt of alts) {
+    const it = matchItem(live, alt)
+    if (!it || it === primary) continue
+    if (covered(ingredientStatus(ing, it, servings, recipeServings))) return it
+  }
+  return primary
+}
+
 export function ingredientStatus(
   ing: Ingredient,
   item: PantryItem | null,
@@ -99,17 +140,9 @@ export function ingredientStatus(
 
 /** One Gap per ingredient, in position order. */
 export function gaps(recipe: Recipe, items: PantryItem[], servings: number): Gap[] {
-  const byId = new Map(items.map((i) => [i.id, i]))
   return [...recipe.ingredients]
     .sort((a, b) => a.position - b.position)
-    .map((ing) =>
-      ingredientStatus(
-        ing,
-        ing.pantryItemId ? (byId.get(ing.pantryItemId) ?? null) : null,
-        servings,
-        recipe.servings,
-      ),
-    )
+    .map((ing) => ingredientStatus(ing, resolveItem(ing, items, servings, recipe.servings), servings, recipe.servings))
 }
 
 export type Readiness = {

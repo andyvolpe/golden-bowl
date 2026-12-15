@@ -139,3 +139,12 @@ describe('restockLines', () => {
     expect(r).toHaveLength(1)
   })
 })
+
+describe('buildWithdrawalPlan: a stand-in', () => {
+  it('draws down the neutral oil the pantry holds when the lard is out', () => {
+    const oil = item({ id: 'neutral-oil', name: 'Neutral oil', unit: 'bottle', qty: 1, par: 0.25, trackingMode: 'level', packageUnit: 'bottle', packageContains: 950 })
+    const plan = buildWithdrawalPlan(recipes['chicken-paprikash']!, withItem(pantry, oil), 10)
+    expect(plan.lines.find((l) => l.pantryItemId === 'lard')).toBeUndefined()
+    expect(plan.levelLines.find((l) => l.pantryItemId === 'neutral-oil')?.ingredientNames).toContain('lard, or neutral oil')
+  })
+})

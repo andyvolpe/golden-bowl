@@ -1,6 +1,6 @@
 /** Withdrawal plan and restock lines. Pure. */
 import { levelFromQty } from './packages'
-import { toItemUnit } from './pantry'
+import { resolveItem, toItemUnit } from './pantry'
 import { scaleAmount } from './scaling'
 import { fmtQty, roundUnit } from './units'
 import type {
@@ -18,7 +18,6 @@ export function buildWithdrawalPlan(
   items: PantryItem[],
   servings: number,
 ): WithdrawalPlan {
-  const byId = new Map(items.map((i) => [i.id, i]))
   type Acc = { item: PantryItem; amount: number; notes: string[]; manual: boolean }
   const quantity = new Map<string, Acc>()
   const level = new Map<string, LevelLine>()
@@ -28,7 +27,8 @@ export function buildWithdrawalPlan(
   for (const ing of ordered) {
     const scaled =
       ing.amount === null ? null : scaleAmount(ing.amount, ing.unit, recipe.servings, servings)
-    const item = ing.pantryItemId ? byId.get(ing.pantryItemId) : undefined
+    // The stand-in the pantry holds is what gets drawn down, the same choice readiness made.
+    const item = resolveItem(ing, items, servings, recipe.servings)
     if (!item) {
       untracked.push({ ingredientName: ing.name, amount: scaled, unit: ing.unit })
       continue

@@ -72,6 +72,20 @@ describe('recipes.save', () => {
     expect(links).toEqual([null, 'unsalted-butter', 'flour'])
   })
 
+  it('links a line that offers a stand-in to the first one the pantry holds', async () => {
+    await ctx.services.pantry.add({ ...flour, id: 'neutral-oil', name: 'Neutral oil', unit: 'ml', qty: 950, packageUnit: null, packageContains: null, clientId: cid(), source: 'seed' })
+    const { recipe: saved } = await ctx.services.recipes.save(
+      recipe({
+        ingredients: [
+          { position: 0, name: 'lard, or neutral oil', amount: 55, unit: 'g', note: '', optional: false, group: '', pantryItemId: null },
+          { position: 1, name: 'ground pork, shoulder or belly', amount: 500, unit: 'g', note: '', optional: false, group: '', pantryItemId: null },
+        ],
+      }),
+    )
+    // No lard in the pantry, so the oil. The "or" inside the pork note links nothing.
+    expect(saved.ingredients.map((i) => i.pantryItemId)).toEqual(['neutral-oil', null])
+  })
+
   it('returns ingredients and steps ordered by position', async () => {
     const r = recipe()
     r.ingredients.reverse()

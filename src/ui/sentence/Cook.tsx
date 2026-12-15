@@ -4,14 +4,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { fmtAmt, scaleRecipe } from '@core/index'
+import { fmtAmt, gaps as computeGaps, readiness, scaleRecipe } from '@core/index'
 import type { Ingredient, Recipe } from '@core/index'
 import { api } from '../api/client'
-import { clearCookSession, readCookSession, startCookSession, updateCookSession, useCookSession, useResource } from '../data'
+import { clearCookSession, readCookSession, startCookSession, updateCookSession, useCookSession, usePantry, useResource } from '../data'
 import type { StoredCookSession } from '../data'
 import { cx } from '../lib/cx'
 import { fmtClock, primeAudio, useNow, useWakeLock } from '../lib/timers'
-import { Confirm, Head, Layer, Word, useHour } from './shared'
+import { Confirm, Head, Layer, Word, gapName, list, unsureWords, useHour } from './shared'
 import { Withdraw } from './Withdraw'
 import { Icon } from './Icon'
 import styles from './sentence.module.css'
@@ -112,6 +112,10 @@ function CookView({
   const idx = Math.min(Math.max(session.stepIndex, 0), Math.max(last, 0))
   const step = steps[idx]
   const durationMs = step?.timerSeconds ? step.timerSeconds * 1000 : null
+
+  const { items, loading } = usePantry()
+  const live = useMemo(() => items.filter((i) => !i.archivedAt), [items])
+  const state = useMemo(() => (loading ? null : readiness(computeGaps(recipe, live, session.servings))), [recipe, live, session.servings, loading])
 
   const [abandoning, setAbandoning] = useState(false)
   const [finishing, setFinishing] = useState(false)
@@ -283,6 +287,18 @@ function CookView({
         <p className={styles.eyebrow}>
           {recipe.title} · for {session.servings} · step {idx + 1} of {steps.length}
         </p>
+        {idx === 0 && state !== null && state.state !== 'ready' ? (
+          <p className={cx(styles.aside, styles.cookWarn)}>
+            {state.state === 'short' ? (
+              <>
+                <span className={styles.flagWord}>Short {list(state.short.map(gapName))}.</span>{' '}
+                <Word to={recipePath}>Check the recipe</Word>, or cook on.
+              </>
+            ) : (
+              `Probably fine. ${unsureWords(state)}`
+            )}
+          </p>
+        ) : null}
         <h1 className={styles.sentence}>
           <em>{heading.title}</em>
         </h1>
