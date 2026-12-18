@@ -6,7 +6,7 @@ Every tool returns a text block holding the JSON result (and the same object und
 
 ## Tools
 
-Eighteen tools: seven that read, eight that write, three for the dinner calendar.
+Twenty tools: seven that read, ten that write, three for the dinner calendar.
 
 | Tool | Input | Output |
 | --- | --- | --- |
