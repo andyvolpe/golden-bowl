@@ -125,14 +125,24 @@ function SyncWord() {
  * never a call). A link, not a script, so a popup blocker lets it through and a long press on
  * the phone offers the usual choices. The text is also copied, for a client that ignores `q`.
  */
-export function Handoff({ prompt, children, className }: { prompt: PromptName; children: ReactNode; className?: string }) {
+export function Handoff({
+  prompt,
+  args,
+  children,
+  className,
+}: {
+  prompt: PromptName
+  args?: Record<string, string | undefined>
+  children: ReactNode
+  className?: string
+}) {
   return (
     <a
-      href={claudeLink(prompt)}
+      href={claudeLink(prompt, args)}
       target="_blank"
       rel="noopener"
       className={cx(styles.word, className)}
-      onClick={() => void navigator.clipboard?.writeText(promptText(prompt)).catch(() => {})}
+      onClick={() => void navigator.clipboard?.writeText(promptText(prompt, args)).catch(() => {})}
     >
       {children}
     </a>
@@ -415,6 +425,9 @@ export function Editable({
   inputMode,
   options,
   placeholder,
+  startOpen,
+  onDraft,
+  onClose,
 }: {
   value: string
   label: string
@@ -423,9 +436,22 @@ export function Editable({
   /** When given, the line is a choice between these words instead of free text. */
   options?: { value: string; text: string }[]
   placeholder?: string
+  /** Begin as a line to type into, for a word that was asked for by another word. */
+  startOpen?: boolean
+  /** Told of every change to the typed text, for suggestions that follow the typing. */
+  onDraft?: (text: string) => void
+  /** Told when the line closes, kept or not. */
+  onClose?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(!!startOpen)
   const [draft, setDraft] = useState(value)
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    if (!next) {
+      onClose?.()
+      onDraft?.('')
+    }
+  }
   const [busy, setBusy] = useState(false)
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -489,7 +515,10 @@ export function Editable({
         placeholder={placeholder}
         autoComplete="off"
         disabled={busy}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          onDraft?.(e.target.value)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault()

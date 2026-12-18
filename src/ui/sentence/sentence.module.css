@@ -537,3 +537,29 @@ button.item { line-height: 1.3; vertical-align: baseline; }
   .day { grid-template-columns: 1fr; row-gap: 0; padding: 9px 0; }
   .dayWord { display: block; }
 }
+
+/* ---- the pick: the one centred thing, a dealt candidate read as one object ---- */
+.pickSentence { max-width: 22ch; }
+.pickCard {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.4vh, 14px);
+  margin-top: clamp(8px, 3vh, 32px);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+  transition: transform 160ms ease;
+}
+.pickDragging { transition: none; }
+.pickCard .sentence { max-width: 16ch; }
+.pickCard .actions, .pickCard .aside { margin-top: 0; }
+.pickDrawing { margin: 0 0 clamp(10px, 2vh, 20px); color: var(--f-ink2); stroke-width: 1.1; }
+.pickCount { font-family: var(--sans); font-size: 14px; color: var(--f-ink3); }
+.pickMore { text-align: center; max-width: 52ch; margin-top: 8px; }
+.pickMore .run, .pickMore .runQuiet { margin-left: auto; margin-right: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .pickCard { transition: none; }
+}

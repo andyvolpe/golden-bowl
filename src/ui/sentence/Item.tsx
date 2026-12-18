@@ -407,6 +407,8 @@ export function Item() {
           </p>
         ) : null}
         <p className={styles.runQuiet}>
+          <Word to={`/pick?using=${encodeURIComponent(item.id)}`}>Cook with this</Word>
+          <span className={styles.dot}> · </span>
           <Word onClick={() => void putOnList()}>Add to list</Word>
           <span className={styles.dot}> · </span>
           <Word onClick={() => void removeFromPantry()}>Remove from pantry</Word>

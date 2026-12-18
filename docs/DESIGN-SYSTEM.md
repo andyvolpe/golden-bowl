@@ -227,6 +227,22 @@ styled as the sentence. Under it one sentence of facts with `Editable` words for
 servings, times, tags and subtitle. Then three plain text areas: ingredients one a line,
 method in blocks, notes. Save · Cancel.
 
+**A pick** (`/pick`). The narrowing sentence first: "Pick a **dinner**, from **anywhere**,
+using **anything**", each bold word an `Editable` with choices (the categories the library
+has plus anything; the cuisines the library has plus a short input; in-stock items as a
+short input with suggestions and three or four use-it-up examples under it). Then one
+candidate, centered: the category drawing at 72px, the title as the sentence, one line in
+the house's voice (what is short first, then the time, then "Last cooked in November"),
+then `Yes · No · More`, then a quiet "4 more". Swipe right for yes and left for no on the
+phone, the block following the finger and snapping back when let go early; right and left
+arrows on a laptop. "More" unfolds the ingredients as prose with flags, serves and times,
+and the first sentence of the provenance, under the line; "Less" folds it. The end of the
+deck: "That is everything from the book. **Ask Claude for five more** · **Start over**."
+A typed cuisine with nothing in the book: "Nothing Thai in the book yet. **Ask Claude for
+five Thai dinners**." Opened from Home ("or pick one"), from a day of the week ("pick",
+which fixes the category and sets the day on yes) and from a pantry item ("Cook with
+this"). Spec: docs/specs/pick.md.
+
 **Sign in**. The time, "Golden Bowl. The kitchen ledger.", one line for the passphrase.
 
 ---
@@ -277,6 +293,13 @@ item: tin by Details, calendar by History. An empty List shows the basket at 36p
 "Nothing to buy." Nowhere else: not in the foot, not on a word, not in a sentence, not on a
 row. A new drawing is added to the set only when a new heading needs one.
 
+**The one exception: a candidate.** On the pick (section 6), each dealt recipe carries its
+category's drawing at 72px, centered above the title, and the candidate block as a whole is
+centered. It is the one centered thing in the app and the one large drawing, so a dealt
+recipe reads as a single object the way a card would, without the box. Still one ink, still
+decoration, still never pressed; the words under it are what you press. Amended 18
+December 2026 for the pick.
+
 ---
 
 ## 8. Layout and motion
@@ -288,8 +311,9 @@ area. Scrolling is smooth; the layer has a scroll padding the height of the head
 jump lands under it. The toast is one serif line above the foot in the field's colours,
 with an Undo word when the thing can be undone, six seconds then, three and a half
 otherwise, one at a time. The only motion is the field's 600ms colour transition, the
-160ms underline on hover, the toast's 220ms rise, and the clock's slow pulse when time is
-up. `prefers-reduced-motion` turns all of it off.
+160ms underline on hover, the toast's 220ms rise, the clock's slow pulse when time is
+up, and on the pick a candidate following the finger and snapping back in 160ms.
+`prefers-reduced-motion` turns all of it off.
 
 ---
 
@@ -311,7 +335,7 @@ anything countable, count units pluralised.
 - [ ] One sentence first, in the serif, naming the thing in `em`.
 - [ ] Every action a `Word`, the primary one first at weight 500.
 - [ ] Every flag a word, never a colour alone.
-- [ ] Nothing drawn: no icon, no box, no card, no badge.
+- [ ] Nothing drawn: no icon, no box, no card, no badge. (The one drawing per 7a, if a heading needs it.)
 - [ ] Colours only from the six field variables. Check it at `?hour=22`.
 - [ ] 375px and 1200px both checked. Prose lists become lines on the phone.
 - [ ] Copy has no dashes.

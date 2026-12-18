@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { RecipeCategory, aisleFor, conv, family, fmtAmt, fmtQty, isCount, asPackageOf, matchItem, packageDefaultsFor, toldInItemUnit, parseSay, pluralUnit, readiness, roundUnit } from '@core/index'
+import { RecipeCategory, aisleFor, isCandidate, conv, family, fmtAmt, fmtQty, isCount, asPackageOf, matchItem, packageDefaultsFor, toldInItemUnit, parseSay, pluralUnit, readiness, roundUnit } from '@core/index'
 import type { CookLogEntry, Gap, PantryItem, ShoppingLine } from '@core/index'
 import { api, newClientId } from '../api/client'
 import type { RecipeSummary } from '../api/client'
@@ -60,7 +60,7 @@ export function Home() {
   const { now, field } = useHour()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const recipes = useResource(() => api.recipes.list({ readiness: true }), [])
+  const recipes = useResource(() => api.recipes.list({ readiness: true, includeCandidates: true }), [])
   const shopping = useResource(() => api.shopping.list({ includeBought: true }), [])
   const { items, adjust, upsert, remove, loading } = usePantry()
   const session = useCookSession()
@@ -148,8 +148,20 @@ export function Home() {
       const s = readiness(r.gaps ?? [])
       return s.state === 'ready' ? 0 : s.state === 'unknown' ? 1 : 2 + s.short.length
     }
-    return [...(recipes.data ?? [])].sort((a, b) => rank(a) - rank(b))
+    return (recipes.data ?? []).filter((r) => !isCandidate(r)).sort((a, b) => rank(a) - rank(b))
   }, [recipes.data])
+  // Candidates were written for a pick and are not in the library until the owner says yes.
+  const candidates = useMemo(() => (recipes.data ?? []).filter(isCandidate), [recipes.data])
+  const [clearingCandidates, setClearingCandidates] = useState(false)
+  async function clearCandidates() {
+    try {
+      await Promise.all(candidates.map((c) => api.recipes.delete(c.id)))
+    } catch (e) {
+      setReply(<>{errorMessage(e)}</>)
+    }
+    setClearingCandidates(false)
+    refetchRecipes()
+  }
   // Tonight proposes dinners only. A breakfast or a dessert is set on purpose, never suggested.
   const dinnersRanked = useMemo(() => ranked.filter((r) => r.category === 'dinner'), [ranked])
   const planned = tonight?.recipeId ? ranked.find((r) => r.id === tonight.recipeId) ?? null : null
@@ -745,6 +757,10 @@ export function Home() {
                 ))}
               </span>
             ) : null}
+            <span className={styles.else}>
+              {' '}
+              or <Word to="/pick?for=dinner">pick one</Word>
+            </span>
           </p>
         ) : null}
         {noteOnly && !session ? (
@@ -771,6 +787,12 @@ export function Home() {
             <Word to="/recipes/new" className={styles.primary}>
               Add a {ranked.length ? 'dinner' : 'recipe'}
             </Word>
+            {ranked.length > 0 ? (
+              <>
+                <span className={styles.sep}> · </span>
+                <Word to="/pick?for=any">Pick one</Word>
+              </>
+            ) : null}
           </p>
         ) : null}
         {!session ? (
@@ -933,6 +955,34 @@ export function Home() {
             </p>
           )
         })}
+        {candidates.length > 0 ? (
+          <p className={styles.run}>
+            <span className={styles.runHead}>Candidates</span>
+            {/* Each piece an inline span, so on the phone the run breaks into lines like the others. */}
+            <span className={styles.inline}>
+              {candidates.length > 3
+                ? `${candidates.slice(0, 3).map((c) => c.title).join(', ')}, and ${candidates.length - 3} more`
+                : list(candidates.map((c) => c.title))}
+            </span>
+            <span className={styles.inline}>
+              <span className={styles.dot}> · </span>
+              <Word to="/pick?for=any">Pick</Word>
+            </span>
+            <span className={styles.inline}>
+              <span className={styles.dot}> · </span>
+              {clearingCandidates ? (
+                <Confirm
+                  question="Delete the candidates? They were written for a pick."
+                  yes="Delete"
+                  onYes={() => void clearCandidates()}
+                  onNo={() => setClearingCandidates(false)}
+                />
+              ) : (
+                <Word onClick={() => setClearingCandidates(true)}>clear</Word>
+              )}
+            </span>
+          </p>
+        ) : null}
         <p className={styles.runQuiet}>
           <Word to="/recipes/new">Add a recipe</Word>
         </p>

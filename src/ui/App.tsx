@@ -6,6 +6,7 @@ import { Recipe } from './sentence/Recipe'
 import { Cook } from './sentence/Cook'
 import { Edit } from './sentence/Edit'
 import { Item } from './sentence/Item'
+import { Pick } from './sentence/Pick'
 import { PutAway } from './sentence/PutAway'
 import { SignIn } from './sentence/SignIn'
 import { Home as ClassicHome } from './classic/Home'
@@ -50,6 +51,7 @@ export function App() {
             <Route path="/recipes/:id" element={<Recipe />} />
             <Route path="/recipes/:id/edit" element={<Edit />} />
             <Route path="/recipes/:id/cook" element={<Cook />} />
+            <Route path="/pick" element={<Pick />} />
             <Route path="/pantry" element={<Navigate to="/#pantry" replace />} />
             <Route path="/pantry/:id" element={<Item />} />
             <Route path="/list" element={<Navigate to="/#list" replace />} />

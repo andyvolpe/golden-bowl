@@ -202,6 +202,7 @@ export function Week({
                     ranked={ranked}
                     readiest={readiest}
                     current={d}
+                    date={key}
                     recipe={r}
                     leftoversOf={leftoversOf(key)}
                     onPick={(rid) => void set(key, { recipeId: rid })}
@@ -243,6 +244,7 @@ function DayActs({
   ranked,
   readiest: proposable,
   current,
+  date,
   recipe,
   leftoversOf,
   onPick,
@@ -254,6 +256,8 @@ function DayActs({
   ranked: RecipeSummary[]
   readiest: RecipeSummary[]
   current: Dinner | undefined
+  /** The day, as a date key, for the pick that sets it. */
+  date: string
   recipe: RecipeSummary | null
   /** What leftovers tonight would be of, when the app can tell. */
   leftoversOf: string | null
@@ -290,6 +294,7 @@ function DayActs({
           {r.title}
         </Word>
       ))}
+      <Word to={`/pick?for=dinner&day=${date}`}>pick</Word>
       {current?.note?.toLowerCase() !== leftoversNote.toLowerCase() ? <Word onClick={() => onNote(leftoversNote)}>{leftoversWord}</Word> : null}
       <form onSubmit={submit} className={styles.dayForm}>
         <input
