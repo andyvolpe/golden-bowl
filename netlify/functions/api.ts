@@ -141,6 +141,9 @@ async function route(
           category: query(url, 'category', RecipeCategory),
           query: query(url, 'query', z.string()),
           readiness: url.searchParams.get('readiness') === '1',
+          cuisine: query(url, 'cuisine', z.string()),
+          using: query(url, 'using', z.string()),
+          includeCandidates: url.searchParams.get('includeCandidates') === '1',
         }),
       )
     }
@@ -155,6 +158,10 @@ async function route(
     }
     if (n === 2 && m === 'DELETE') {
       return (await s.recipes.delete(b!)) ? json({ ok: true }) : error(404, `Recipe not found: ${b}`)
+    }
+    if (n === 3 && b && c === 'keep' && m === 'POST') {
+      const r = await s.recipes.keep(b)
+      return r ? json(r) : error(404, `Recipe not found: ${b}`)
     }
     if (n === 3 && b && c === 'gaps' && m === 'GET') {
       return json(await s.recipes.gaps(b, query(url, 'servings', posInt)))

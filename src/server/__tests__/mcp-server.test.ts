@@ -60,6 +60,21 @@ describe('mcp server', () => {
     )
   })
 
+  it('recipe_list leaves candidates out unless asked, and recipe_save keeps a cuisine', async () => {
+    const base = {
+      id: 'larb', title: 'Larb', subtitle: null, category: 'dinner', cuisine: 'Thai', servings: 4,
+      timeActive: null, timeTotal: null, timeLabel: null, provenance: null, source: null, tags: [], notes: null,
+      ingredients: [{ position: 0, name: 'Pork', amount: 500, unit: 'g', note: '', optional: false, group: '', pantryItemId: null }],
+      steps: [{ position: 0, title: 'Cook', body: 'Cook it.', timerSeconds: null, ingredientPositions: [0] }],
+    }
+    expect((await call('recipe_save', { recipe: { ...base, origin: 'candidate' } })).isError).toBeFalsy()
+    expect((await call('recipe_save', { recipe: { ...base, id: 'ragu', title: 'Ragu', cuisine: 'Italian' } })).isError).toBeFalsy()
+    expect((await call('recipe_list')).json.map((r: { id: string }) => r.id)).toEqual(['ragu'])
+    expect((await call('recipe_list', { includeCandidates: true })).json.map((r: { id: string }) => r.id)).toEqual(['larb', 'ragu'])
+    expect((await call('recipe_list', { cuisine: 'thai', includeCandidates: true })).json).toHaveLength(1)
+    expect((await call('recipe_get', { id: 'larb' })).json).toMatchObject({ origin: 'candidate', cuisine: 'Thai' })
+  })
+
   it('adds a level item and lists its level', async () => {
     const add = await call('pantry_add', { name: 'Paprika', category: 'spice', level: 'half' })
     expect(add.isError).toBeFalsy()
@@ -204,9 +219,14 @@ describe('mcp server', () => {
 })
 
 describe('mcp shopping loop', () => {
-  it('lists four prompts and serves order_list that never checks out', async () => {
+  it('lists five prompts and serves order_list that never checks out', async () => {
     const { prompts } = await client.listPrompts()
-    expect(prompts.map((p) => p.name).sort()).toEqual(['cook_tonight', 'order_list', 'plan_and_shop_week', 'plan_week'])
+    expect(prompts.map((p) => p.name).sort()).toEqual(['cook_tonight', 'order_list', 'pick_more', 'plan_and_shop_week', 'plan_week'])
+    const pick = await client.getPrompt({ name: 'pick_more', arguments: { category: 'dinner', cuisine: 'Thai', count: '5' } })
+    const pickText = (pick.messages[0]!.content as { text: string }).text
+    expect(pickText).toContain('5 dinner recipes from Thai cooking')
+    expect(pickText).toContain('origin "candidate" and cuisine "Thai"')
+    expect(pickText).toContain('Set no dinner')
     const p = await client.getPrompt({ name: 'order_list', arguments: { retailer: 'Costco' } })
     const text = (p.messages[0]!.content as { text: string }).text
     expect(text).toContain('shopping_list_mark')

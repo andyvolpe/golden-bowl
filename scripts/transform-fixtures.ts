@@ -33,6 +33,14 @@ function readNdjson(file: string): RawRow[] {
  * uses. Positions index the recipe's ingredient array. Every ingredient must appear in at
  * least one step; a step that uses none gets [].
  */
+/** Cuisine by recipe id, the way a cook would say it. Filled in by hand for the pick (docs/specs/pick.md). */
+const CUISINE: Record<string, string> = {
+  'chicken-paprikash': 'Hungarian',
+  'ragu-alla-bolognese': 'Italian',
+  'bacon-and-scrambled-eggs': 'American',
+  'brown-butter-rice-krispie-treats': 'American',
+}
+
 const STEP_INGREDIENTS: Record<string, number[][]> = {
   // 0 bacon, 1 eggs, 2 sour cream, 3 butter, 4 kosher salt, 5 black pepper, 6 cheddar, 7 chives
   'bacon-and-scrambled-eggs': [
@@ -109,6 +117,7 @@ function buildRecipe(row: RawRow): RecipeInput {
     title: r.title,
     subtitle: r.subtitle || null,
     category: r.category,
+    cuisine: CUISINE[row.id] ?? null,
     servings: r.servings,
     timeActive: r.time?.active || null,
     timeTotal: r.time?.total || null,

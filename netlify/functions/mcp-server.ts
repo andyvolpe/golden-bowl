@@ -128,13 +128,18 @@ export function createMcpServer(services: Services): McpServer {
     'recipe_list',
     {
       description:
-        'List recipes in the library with id, title, subtitle, category, servings and time, optionally filtered by category or a search over title, subtitle and tags.',
+        'List recipes in the library with id, title, subtitle, category, cuisine, servings and time, optionally filtered by category, cuisine, a pantry item they use, or a search over title, subtitle and tags. Candidates (origin candidate, written for the Pick page and not yet kept) are left out unless includeCandidates is true.',
       inputSchema: {
         category: RecipeCategory.optional().describe('Only recipes in this category.'),
         query: z.string().optional().describe('Case insensitive match on title, subtitle or tag.'),
+        cuisine: z.string().optional().describe('Only recipes of this cuisine, such as Thai; case insensitive.'),
+        using: z.string().optional().describe('Only recipes with an ingredient linked to this pantry item id.'),
+        includeCandidates: z.boolean().optional().describe('Also list candidates written for the Pick page.'),
       },
     },
-    guard(async (a: { category?: RecipeCategory; query?: string }) => services.recipes.list(a)),
+    guard(async (a: { category?: RecipeCategory; query?: string; cuisine?: string; using?: string; includeCandidates?: boolean }) =>
+      services.recipes.list(a),
+    ),
   )
 
   server.registerTool(
@@ -320,7 +325,7 @@ export function createMcpServer(services: Services): McpServer {
     'recipe_save',
     {
       description:
-        'Create or update a recipe by id, replacing its ingredients and steps. Returns the id, a link and any warnings, such as volume units in a baking recipe, which should be grams. Link ingredients to pantry items with pantryItemId where one exists.',
+        'Create or update a recipe by id, replacing its ingredients and steps. Returns the id, a link and any warnings, such as volume units in a baking recipe, which should be grams. Link ingredients to pantry items with pantryItemId where one exists. Set cuisine the way a cook would say it (Thai, Hungarian). Origin candidate is for recipes written for the Pick page: they stay out of the library until the owner says yes there.',
       inputSchema: {
         // origin has no default here, so an omitted one becomes 'claude' in the handler below.
         recipe: RecipeInput.extend({ origin: RecipeOrigin.optional() }),

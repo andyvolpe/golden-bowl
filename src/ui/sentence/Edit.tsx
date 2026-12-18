@@ -21,6 +21,7 @@ const BLANK: Recipe = {
   title: '',
   subtitle: null,
   category: 'dinner',
+  cuisine: null,
   servings: 4,
   timeActive: null,
   timeTotal: null,
@@ -66,6 +67,7 @@ function Editor({ recipe: original }: { recipe: Recipe | null }) {
   const [title, setTitle] = useState(recipe.title)
   const [subtitle, setSubtitle] = useState(recipe.subtitle ?? '')
   const [category, setCategory] = useState<RecipeCategory>(recipe.category)
+  const [cuisine, setCuisine] = useState(recipe.cuisine ?? '')
   const [servings, setServings] = useState(recipe.servings)
   const [timeActive, setTimeActive] = useState(recipe.timeActive ?? '')
   const [timeTotal, setTimeTotal] = useState(recipe.timeTotal ?? '')
@@ -97,6 +99,7 @@ function Editor({ recipe: original }: { recipe: Recipe | null }) {
       title: title.trim(),
       subtitle: subtitle.trim() || null,
       category,
+      cuisine: cuisine.trim() || null,
       servings,
       timeActive: active,
       timeTotal: total,
@@ -143,6 +146,8 @@ function Editor({ recipe: original }: { recipe: Recipe | null }) {
           onChange={(e) => setTitle(e.target.value)}
         />
         <p className={styles.facts}>
+          <Editable label="Cuisine" value={cuisine} placeholder="any cuisine" onSave={(v) => setCuisine(v)} />
+          {' '}
           <Editable label="Category" value={category} options={RecipeCategory.options.map((c) => ({ value: c, text: words(c).toLowerCase() }))} onSave={(v) => setCategory(v as RecipeCategory)} />
           {' for '}
           <Editable label="Servings" value={String(servings)} inputMode="numeric" onSave={(v) => setServings(Math.max(1, Math.round(Number(v)) || servings))} />

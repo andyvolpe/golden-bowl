@@ -14,6 +14,7 @@ const recipe = (over: Record<string, unknown> = {}) => ({
   title: 'Toast',
   subtitle: null,
   category: 'breakfast' as const,
+  cuisine: null,
   servings: 2,
   timeActive: null,
   timeTotal: null,
@@ -100,6 +101,51 @@ describe('recipes.save', () => {
     expect(md).toContain('# Toast')
     expect(md).toContain('Serves 2')
     expect(md).toContain('1. **Toast**')
+  })
+})
+
+describe('recipes.list for the pick', () => {
+  const larb = recipe({ id: 'larb', title: 'Larb', category: 'dinner' as const, cuisine: 'Thai', origin: 'candidate' as const })
+  const ragu = recipe({ id: 'ragu', title: 'Ragu', category: 'dinner' as const, cuisine: 'Italian', origin: 'manual' as const })
+
+  it('keeps a cuisine and lists it', async () => {
+    await ctx.services.recipes.save(ragu as never)
+    expect((await ctx.services.recipes.get('ragu'))?.cuisine).toBe('Italian')
+    expect((await ctx.services.recipes.list())[0]).toMatchObject({ id: 'ragu', cuisine: 'Italian' })
+  })
+
+  it('hides candidates unless asked, and get still finds one', async () => {
+    await ctx.services.recipes.save(larb as never)
+    await ctx.services.recipes.save(ragu as never)
+    expect((await ctx.services.recipes.list()).map((r) => r.id)).toEqual(['ragu'])
+    expect((await ctx.services.recipes.list({ includeCandidates: true })).map((r) => r.id)).toEqual(['larb', 'ragu'])
+    expect((await ctx.services.recipes.get('larb'))?.origin).toBe('candidate')
+  })
+
+  it('narrows by cuisine, ignoring case', async () => {
+    await ctx.services.recipes.save(ragu as never)
+    await ctx.services.recipes.save(recipe({ id: 'paprikash', title: 'Paprikash', cuisine: 'Hungarian' }) as never)
+    expect((await ctx.services.recipes.list({ cuisine: 'italian' })).map((r) => r.id)).toEqual(['ragu'])
+    expect(await ctx.services.recipes.list({ cuisine: 'Thai' })).toEqual([])
+  })
+
+  it('narrows by a pantry item an ingredient links to', async () => {
+    await ctx.services.pantry.add({ ...flour, clientId: cid(), source: 'seed' })
+    await ctx.services.recipes.save(recipe({ id: 'bread', title: 'Bread', ingredients: [{ position: 0, name: 'Flour', amount: 500, unit: 'g', note: '', optional: false, group: '', pantryItemId: null }] }) as never)
+    await ctx.services.recipes.save(ragu as never)
+    expect((await ctx.services.recipes.list({ using: 'flour' })).map((r) => r.id)).toEqual(['bread'])
+  })
+
+  it('keep turns a candidate into a claude recipe and changes nothing else', async () => {
+    await ctx.services.recipes.save(larb as never)
+    const kept = await ctx.services.recipes.keep('larb')
+    expect(kept).toMatchObject({ id: 'larb', origin: 'claude', cuisine: 'Thai', title: 'Larb' })
+    expect(kept?.ingredients).toHaveLength(2)
+    expect((await ctx.services.recipes.list()).map((r) => r.id)).toEqual(['larb'])
+    // Keeping a library recipe leaves it as it is; an unknown id is null.
+    await ctx.services.recipes.save(ragu as never)
+    expect((await ctx.services.recipes.keep('ragu'))?.origin).toBe('manual')
+    expect(await ctx.services.recipes.keep('nope')).toBeNull()
   })
 })
 

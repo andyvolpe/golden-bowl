@@ -1,9 +1,9 @@
 /**
- * The four prompts the owner's Claude is given: served by the MCP server and used word for word
+ * The five prompts the owner's Claude is given: served by the MCP server and used word for word
  * by the app's handoff links. Pure strings, one place.
  */
 
-export type PromptName = 'cook_tonight' | 'plan_week' | 'order_list' | 'plan_and_shop_week'
+export type PromptName = 'cook_tonight' | 'plan_week' | 'order_list' | 'plan_and_shop_week' | 'pick_more'
 
 export const SHARED_RULES = [
   'Call pantry_list to see what is in stock, and recipe_list to see what the library already holds.',
@@ -62,6 +62,21 @@ const planAndShopWeek = ({ nights, retailer }: Args) =>
     .filter(Boolean)
     .join('\n\n')
 
+/** The pick's refill: Claude writes candidates, saves them as such, and sets nothing (docs/specs/pick.md). */
+const pickMore = ({ category, cuisine, using, count }: Args) => {
+  const n = count ?? '5'
+  const what = category && category !== 'any' ? `${category} recipes` : 'recipes'
+  const where = cuisine && cuisine !== 'anywhere' ? ` from ${cuisine} cooking` : ', from any cuisine you think I would like'
+  const withItem = using ? ` that use the ${using} I have` : ''
+  return [
+    `Write ${n} ${what}${where}${withItem} for me to pick from, mostly from what I already have.`,
+    SHARED_RULES,
+    `Do not repeat a recipe the library already holds (recipe_list), and vary them. For each one call recipe_save with origin "candidate"${cuisine && cuisine !== 'anywhere' ? ` and cuisine "${cuisine}"` : ' and its cuisine filled in'}, with ingredients linked to my pantry items where they exist.`,
+    'Set no dinner and add nothing to the shopping list: I will say yes or no to each one in the app, on the Pick page, and the app does the rest.',
+    'When they are saved, tell me in one line that they are ready to pick.',
+  ].join('\n\n')
+}
+
 export const PROMPTS: Record<
   PromptName,
   {
@@ -98,6 +113,17 @@ export const PROMPTS: Record<
       retailer: 'Optional retailer, such as the store the owner usually orders from.',
     },
     text: planAndShopWeek,
+  },
+  pick_more: {
+    title: 'More to pick from',
+    description: 'Write a few candidate recipes for the Pick page, saved with origin candidate, nothing set and nothing listed.',
+    args: {
+      category: 'The meal: dinner, breakfast, dessert and so on, or any.',
+      cuisine: 'The cuisine, such as Thai or Hungarian, or anywhere.',
+      using: 'A pantry item the recipes should use, by name.',
+      count: 'How many to write, default 5.',
+    },
+    text: pickMore,
   },
 }
 

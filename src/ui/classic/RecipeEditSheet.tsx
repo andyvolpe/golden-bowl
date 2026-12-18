@@ -29,6 +29,7 @@ const BLANK: Recipe = {
   title: '',
   subtitle: null,
   category: 'dinner',
+  cuisine: null,
   servings: 4,
   timeActive: null,
   timeTotal: null,

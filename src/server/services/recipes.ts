@@ -1,4 +1,4 @@
-import { asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import {
   type Gap,
   type Recipe,
@@ -18,7 +18,7 @@ import { iso, toPantryItem } from './shared'
 
 export type RecipeSummary = Pick<
   Recipe,
-  'id' | 'title' | 'subtitle' | 'category' | 'servings' | 'timeTotal' | 'timeLabel' | 'tags' | 'origin'
+  'id' | 'title' | 'subtitle' | 'category' | 'cuisine' | 'servings' | 'timeTotal' | 'timeLabel' | 'tags' | 'origin'
 > & {
   /** Gaps at the recipe's own servings against the live pantry. Only with `readiness`. */
   gaps?: Gap[]
@@ -42,6 +42,7 @@ async function loadRecipe(db: Db, id: string): Promise<Recipe | null> {
     title: r.title,
     subtitle: r.subtitle,
     category: r.category as Recipe['category'],
+    cuisine: r.cuisine,
     servings: r.servings,
     timeActive: r.timeActive,
     timeTotal: r.timeTotal,
@@ -116,8 +117,20 @@ async function forCooking(db: Db, id: string, servings: number | undefined) {
 
 export function createRecipesService(db: Db) {
   return {
+    /**
+     * The library: every recipe but the candidates, unless `includeCandidates`. `cuisine` is a
+     * case-insensitive match on the word; `using` keeps recipes with an ingredient linked to that
+     * pantry item. Both are the pick's narrowing, done here because the summary has no lines.
+     */
     async list(
-      opts: { category?: Recipe['category']; query?: string; readiness?: boolean } = {},
+      opts: {
+        category?: Recipe['category']
+        query?: string
+        readiness?: boolean
+        cuisine?: string
+        using?: string
+        includeCandidates?: boolean
+      } = {},
     ): Promise<RecipeSummary[]> {
       const rows = await db.select().from(recipes).orderBy(asc(recipes.title))
       let out: RecipeSummary[] = rows.map((r) => ({
@@ -125,13 +138,27 @@ export function createRecipesService(db: Db) {
         title: r.title,
         subtitle: r.subtitle,
         category: r.category as Recipe['category'],
+        cuisine: r.cuisine,
         servings: r.servings,
         timeTotal: r.timeTotal,
         timeLabel: r.timeLabel,
         tags: r.tags,
         origin: r.origin as Recipe['origin'],
       }))
+      if (!opts.includeCandidates) out = out.filter((r) => r.origin !== 'candidate')
       if (opts.category) out = out.filter((r) => r.category === opts.category)
+      if (opts.cuisine) {
+        const c = opts.cuisine.trim().toLowerCase()
+        out = out.filter((r) => (r.cuisine ?? '').trim().toLowerCase() === c)
+      }
+      if (opts.using) {
+        const hits = await db
+          .select({ recipeId: recipeIngredients.recipeId })
+          .from(recipeIngredients)
+          .where(eq(recipeIngredients.pantryItemId, opts.using))
+        const ids = new Set(hits.map((h) => h.recipeId))
+        out = out.filter((r) => ids.has(r.id))
+      }
       if (opts.query) {
         const q = opts.query.toLowerCase()
         out = out.filter(
@@ -167,6 +194,7 @@ export function createRecipesService(db: Db) {
           title: input.title,
           subtitle: input.subtitle,
           category: input.category,
+          cuisine: input.cuisine,
           servings: input.servings,
           timeActive: input.timeActive,
           timeTotal: input.timeTotal,
@@ -225,6 +253,18 @@ export function createRecipesService(db: Db) {
         return (await loadRecipe(tx, input.id))!
       })
       return { recipe, warnings: bakingWarnings(input) }
+    },
+
+    /**
+     * The owner's yes on a candidate: it joins the library with origin claude, nothing else
+     * changes. A recipe that is not a candidate is returned as it is. Null when unknown.
+     */
+    async keep(id: string): Promise<Recipe | null> {
+      await db
+        .update(recipes)
+        .set({ origin: 'claude', updatedAt: new Date() })
+        .where(and(eq(recipes.id, id), eq(recipes.origin, 'candidate')))
+      return loadRecipe(db, id)
     },
 
     /** Delete a recipe. Cook log rows survive with their title (recipe_id set null). */

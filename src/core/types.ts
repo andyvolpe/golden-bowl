@@ -57,7 +57,8 @@ export type Reason = z.infer<typeof Reason>
 export const Source = z.enum(['ui', 'mcp', 'seed'])
 export type Source = z.infer<typeof Source>
 
-export const RecipeOrigin = z.enum(['manual', 'claude', 'imported'])
+/** candidate: written by Claude for a pick, kept out of the library until the owner says yes. */
+export const RecipeOrigin = z.enum(['manual', 'claude', 'imported', 'candidate'])
 export type RecipeOrigin = z.infer<typeof RecipeOrigin>
 
 /** Stock status: "One of have, low, out, or untracked, derived from quantity against par, or from level." */
@@ -163,6 +164,8 @@ export const Recipe = z.object({
   title: z.string(),
   subtitle: z.string().nullable(),
   category: RecipeCategory,
+  /** Cuisine: "The cooking tradition a recipe belongs to, named the way a cook would say it." Free text. */
+  cuisine: z.string().nullable().default(null),
   servings: z.number().int().positive(),
   timeActive: z.string().nullable(),
   timeTotal: z.string().nullable(),

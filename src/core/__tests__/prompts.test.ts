@@ -4,8 +4,8 @@ import { PROMPTS, promptText, type PromptName } from '../prompts'
 const names = Object.keys(PROMPTS) as PromptName[]
 
 describe('prompts', () => {
-  it('has the four prompts, each with a title and a description', () => {
-    expect(names.sort()).toEqual(['cook_tonight', 'order_list', 'plan_and_shop_week', 'plan_week'])
+  it('has the five prompts, each with a title and a description', () => {
+    expect(names.sort()).toEqual(['cook_tonight', 'order_list', 'pick_more', 'plan_and_shop_week', 'plan_week'])
     for (const n of names) {
       expect(PROMPTS[n].title).toBeTruthy()
       expect(PROMPTS[n].description).toBeTruthy()

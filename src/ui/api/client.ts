@@ -37,7 +37,7 @@ export const newClientId = (): string => crypto.randomUUID()
 
 export type RecipeSummary = Pick<
   Recipe,
-  'id' | 'title' | 'subtitle' | 'category' | 'servings' | 'timeTotal' | 'timeLabel' | 'tags' | 'origin'
+  'id' | 'title' | 'subtitle' | 'category' | 'cuisine' | 'servings' | 'timeTotal' | 'timeLabel' | 'tags' | 'origin'
 > & {
   /** Gaps at the recipe's own servings, present when the list was asked for readiness. */
   gaps?: Gap[]
@@ -131,9 +131,14 @@ export const api = {
     },
   },
   recipes: {
-    list: (opts: { category?: RecipeCategory; query?: string; readiness?: boolean } = {}) =>
-      call<RecipeSummary[]>('GET', `recipes${qs({ ...opts, readiness: opts.readiness ? 1 : undefined })}`),
+    list: (opts: { category?: RecipeCategory; query?: string; readiness?: boolean; cuisine?: string; using?: string; includeCandidates?: boolean } = {}) =>
+      call<RecipeSummary[]>(
+        'GET',
+        `recipes${qs({ ...opts, readiness: opts.readiness ? 1 : undefined, includeCandidates: opts.includeCandidates ? 1 : undefined })}`,
+      ),
     get: (recipeId: string) => call<Recipe>('GET', `recipes/${id(recipeId)}`),
+    /** The owner's yes on a candidate: it joins the library. */
+    keep: (recipeId: string) => call<Recipe>('POST', `recipes/${id(recipeId)}/keep`),
     save: (recipe: RecipeInput) =>
       call<{ recipe: Recipe; warnings: string[] }>('PUT', `recipes/${id(recipe.id)}`, recipe),
     delete: (recipeId: string) => call<{ ok: true }>('DELETE', `recipes/${id(recipeId)}`),

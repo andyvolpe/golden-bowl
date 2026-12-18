@@ -133,7 +133,7 @@ src/
     classic/   the earlier ledger UI, kept at /classic, nothing links to it
 netlify/functions/
   api.ts       REST, session cookie auth
-  mcp.ts       MCP, bearer auth, twenty tools, two resources, four prompts
+  mcp.ts       MCP, bearer auth, twenty tools, two resources, five prompts
 fixtures/      seed data, also the test corpus
 docs/          architecture, design system, deploy runbook, specs, ADRs
 ```

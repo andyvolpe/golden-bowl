@@ -14,7 +14,8 @@ Shapes are the shared Zod schemas in `src/core/types.ts`. The typed client is `s
 | `POST /session` | `{ passphrase }` | `{ ok: true }` and Set-Cookie; wrong passphrase is 401 after a 400 ms delay |
 | `GET /session` | none | `{ ok: true }` when the cookie is valid, else 401 |
 | `DELETE /session` | none | `{ ok: true }` and a clearing Set-Cookie |
-| `GET /recipes?category=&query=` | none | `RecipeSummary[]` |
+| `GET /recipes?category=&query=&cuisine=&using=&includeCandidates=1&readiness=1` | none | `RecipeSummary[]` (with `cuisine`). Candidates (origin `candidate`) are left out unless `includeCandidates=1`; `cuisine` matches ignoring case; `using` is a pantry item id an ingredient links to; `readiness=1` adds each recipe's gaps |
+| `POST /recipes/:id/keep` | none | `Recipe`. The owner's yes on a candidate: origin becomes `claude`, nothing else changes. A recipe that is not a candidate comes back as it is |
 | `GET /recipes/:id` | none | `Recipe` |
 | `PUT /recipes/:id` | `RecipeInput` (body id, if present, must equal the path id) | `{ recipe, warnings: string[] }`. An ingredient with no `pantryItemId` is linked to the live pantry item its name (the words before the first comma) matches, by the same matcher the tell line uses; an explicit link is kept |
 | `DELETE /recipes/:id` | none | `{ ok: true }` |

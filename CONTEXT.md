@@ -84,6 +84,10 @@ _Avoid_: each, pcs, ct (as a stored value)
 One instruction in a recipe, with an optional timer and the ingredients it uses. Ingredients no step claims belong to the first step.
 _Avoid_: instruction, direction, stage
 
+**Cuisine**:
+The cooking tradition a recipe belongs to, named the way a cook would say it: Hungarian, Thai, Sichuan, Southern. Free text on the recipe; the app offers the ones the library already holds. Not a country.
+_Avoid_: region, country, origin (origin is where the recipe record came from), ethnicity
+
 **Gap**:
 An ingredient that is short or missing for a recipe at a servings count, with the shortfall.
 _Avoid_: missing item, deficit
@@ -139,6 +143,20 @@ _Avoid_: activity feed, notifications, log
 **Handoff**:
 A pressable word that opens the owner's Claude with the request already written: ask what to make, plan the week, order with Instacart. The app's only mention of Claude or Instacart. A link, never a call.
 _Avoid_: integration, assistant, chat, AI
+
+### Picking
+
+**Pick**:
+Choosing one recipe by seeing candidates one at a time and saying yes or no to each. Narrowed up front by category, cuisine and a pantry item in stock. A word on Home and on a day of the week.
+_Avoid_: swipe (the gesture, not the thing), browse, discover, deck, match
+
+**Candidate**:
+A recipe dealt during a pick, with one line on why it was dealt and how ready it is. A recipe from the library, or one Claude wrote for this pick and saved with origin candidate, which stays out of the library until the owner says yes.
+_Avoid_: suggestion, card, option, result
+
+**Pass**:
+Saying no to a candidate. Remembered on this device for seven days so the candidate is not dealt again; never a preference, never on the server.
+_Avoid_: reject, dislike, swipe left, skip (skip is a cook mode word)
 
 ### Calendar
 

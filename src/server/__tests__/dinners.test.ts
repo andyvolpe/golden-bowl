@@ -11,6 +11,7 @@ beforeEach(async () => {
     title: 'Toast',
     subtitle: null,
     category: 'breakfast',
+    cuisine: null,
     servings: 2,
     timeActive: null,
     timeTotal: null,

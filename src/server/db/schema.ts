@@ -25,6 +25,7 @@ export const recipes = pgTable('recipes', {
   title: text('title').notNull(),
   subtitle: text('subtitle'),
   category: text('category').notNull(),
+  cuisine: text('cuisine'),
   servings: integer('servings').notNull(),
   timeActive: text('time_active'),
   timeTotal: text('time_total'),
